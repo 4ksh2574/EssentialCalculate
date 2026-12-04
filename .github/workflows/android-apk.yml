@@ -3,7 +3,6 @@ name: Build Android APK
 on:
   push:
     branches: [main]
-    paths: ['.github/ANDROID_APK_BUILD_TRIGGER']
   release:
     types: [published]
   workflow_dispatch:
