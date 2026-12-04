@@ -1,0 +1,711 @@
+import { AngleUnit } from '../types/calculator';
+
+export interface CalcState {
+  tokens: string[];
+  currentInput: string;
+  justEvaluated: boolean;
+  committedExpression: string;
+  evaluatedResult: string | null;
+  error: string | null;
+}
+
+export const INITIAL_CALC_STATE: CalcState = {
+  tokens: [],
+  currentInput: '0',
+  justEvaluated: false,
+  committedExpression: '',
+  evaluatedResult: null,
+  error: null,
+};
+
+const OPERATORS = new Set(['+', '-', '×', '÷', '^']);
+const FUNC_TOKENS = new Set([
+  'SIN(',
+  'COS(',
+  'TAN(',
+  'SIN⁻¹(',
+  'COS⁻¹(',
+  'TAN⁻¹(',
+  'LN(',
+  'LOG(',
+  '√(',
+  '10^(',
+  'e^(',
+]);
+
+export function formatNumberString(raw: string): string {
+  if (!raw) return '0';
+  if (raw === 'Error' || raw === 'Infinity' || raw === '-Infinity' || raw === 'NaN') {
+    return raw === 'Error' ? 'Error' : 'Undefined';
+  }
+
+  const hasPercent = raw.endsWith('%');
+  const clean = hasPercent ? raw.slice(0, -1) : raw;
+
+  if (clean === '-' || clean === '') return raw;
+  if (clean.includes('e') || clean.includes('E')) return raw;
+
+  const isNeg = clean.startsWith('-');
+  const unsigned = isNeg ? clean.slice(1) : clean;
+  const parts = unsigned.split('.');
+  const intPart = parts[0] || '0';
+  const decPart = parts.length > 1 ? parts[1] : null;
+
+  const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const sign = isNeg ? '-' : '';
+  const suffix = hasPercent ? '%' : '';
+  return decPart !== null ? `${sign}${formattedInt}.${decPart}${suffix}` : `${sign}${formattedInt}${suffix}`;
+}
+
+export function formatNumericResult(val: number): string {
+  if (!Number.isFinite(val)) {
+    return 'Error';
+  }
+  if (Object.is(val, -0) || Math.abs(val) < 1e-15) {
+    return '0';
+  }
+  const abs = Math.abs(val);
+  if (abs >= 1e14 || (abs > 0 && abs < 1e-10)) {
+    // Use concise scientific notation
+    const exp = val.toExponential(10).replace(/\.?0+e/, 'e');
+    return exp;
+  }
+  // Round to 14 decimal places / 15 sig figs cleanly without floating point noise
+  const rounded = Number(val.toFixed(14));
+  // If integer-like or normal decimal, convert cleanly
+  let str = String(rounded);
+  if (str.includes('e')) {
+    str = val.toPrecision(14).replace(/\.?0+$/, '');
+  }
+  return str;
+}
+
+function factorial(n: number): number {
+  if (!Number.isInteger(n) || n < 0 || n > 170) return NaN;
+  if (n === 0 || n === 1) return 1;
+  let res = 1;
+  for (let i = 2; i <= n; i++) res *= i;
+  return res;
+}
+
+type EvalToken =
+  | { type: 'num'; value: number }
+  | { type: 'op'; value: string }
+  | { type: 'func'; value: string }
+  | { type: 'lparen' }
+  | { type: 'rparen' }
+  | { type: 'postfix'; value: '%' | '!' };
+
+function tokenizeForEval(rawTokens: string[]): EvalToken[] {
+  const out: EvalToken[] = [];
+
+  for (const tok of rawTokens) {
+    if (!tok) continue;
+
+    if (tok === '(') {
+      out.push({ type: 'lparen' });
+    } else if (tok === ')') {
+      out.push({ type: 'rparen' });
+    } else if (OPERATORS.has(tok)) {
+      out.push({ type: 'op', value: tok });
+    } else if (FUNC_TOKENS.has(tok)) {
+      out.push({ type: 'func', value: tok.slice(0, -1) });
+    } else if (tok === 'π') {
+      out.push({ type: 'num', value: Math.PI });
+    } else if (tok === 'e') {
+      out.push({ type: 'num', value: Math.E });
+    } else if (tok === '%' || tok === '!') {
+      out.push({ type: 'postfix', value: tok });
+    } else {
+      // Number possibly ending with % or !
+      let str = tok;
+      const postfixes: ('%' | '!')[] = [];
+      while (str.endsWith('%') || str.endsWith('!')) {
+        postfixes.unshift(str.slice(-1) as '%' | '!');
+        str = str.slice(0, -1);
+      }
+      if (str === 'π') {
+        out.push({ type: 'num', value: Math.PI });
+      } else if (str === 'e') {
+        out.push({ type: 'num', value: Math.E });
+      } else if (str !== '' && str !== '-') {
+        const num = Number(str);
+        if (Number.isNaN(num)) return [];
+        out.push({ type: 'num', value: num });
+      }
+      for (const p of postfixes) {
+        out.push({ type: 'postfix', value: p });
+      }
+    }
+  }
+
+  return out;
+}
+
+export function evaluateTokens(rawTokens: string[], angleUnit: AngleUnit = 'DEG'): number | null {
+  if (rawTokens.length === 0) return null;
+
+  // Strip trailing operators for live preview safety
+  const cleaned = [...rawTokens];
+  while (cleaned.length > 0 && OPERATORS.has(cleaned[cleaned.length - 1])) {
+    cleaned.pop();
+  }
+  if (cleaned.length === 0) return null;
+
+  // Auto-close unmatched opening parentheses
+  let openParens = 0;
+  for (const t of cleaned) {
+    if (t === '(' || FUNC_TOKENS.has(t)) openParens++;
+    else if (t === ')') openParens = Math.max(0, openParens - 1);
+  }
+  while (openParens > 0) {
+    // If the very last token is an empty func/lparen, e.g. ['TAN('], cannot evaluate yet
+    const last = cleaned[cleaned.length - 1];
+    if (last === '(' || FUNC_TOKENS.has(last)) {
+      cleaned.pop();
+      openParens--;
+      while (cleaned.length > 0 && OPERATORS.has(cleaned[cleaned.length - 1])) {
+        cleaned.pop();
+      }
+    } else {
+      cleaned.push(')');
+      openParens--;
+    }
+  }
+  if (cleaned.length === 0) return null;
+
+  const tokens = tokenizeForEval(cleaned);
+  if (tokens.length === 0) return null;
+
+  let pos = 0;
+  const peek = () => tokens[pos];
+  const consume = () => tokens[pos++];
+
+  function parseExpr(): number {
+    let left = parseTerm();
+    while (peek()?.type === 'op' && (peek() as { value: string }).value.match(/^[+-]$/)) {
+      const op = (consume() as { value: string }).value;
+      const right = parseTerm();
+      left = op === '+' ? left + right : left - right;
+    }
+    return left;
+  }
+
+  function parseTerm(): number {
+    let left = parsePower();
+    while (peek()?.type === 'op' && ((peek() as { value: string }).value === '×' || (peek() as { value: string }).value === '÷')) {
+      const op = (consume() as { value: string }).value;
+      const right = parsePower();
+      if (op === '÷' && right === 0) return NaN;
+      left = op === '×' ? left * right : left / right;
+    }
+    return left;
+  }
+
+  function parsePower(): number {
+    let base = parseUnary();
+    if (peek()?.type === 'op' && (peek() as { value: string }).value === '^') {
+      consume();
+      const exp = parsePower();
+      base = Math.pow(base, exp);
+    }
+    return base;
+  }
+
+  function parseUnary(): number {
+    if (peek()?.type === 'op' && (peek() as { value: string }).value === '-') {
+      consume();
+      return -parseUnary();
+    }
+    if (peek()?.type === 'op' && (peek() as { value: string }).value === '+') {
+      consume();
+      return parseUnary();
+    }
+    return parsePostfix();
+  }
+
+  function applyFunc(name: string, arg: number): number {
+    const toRad = angleUnit === 'DEG' ? Math.PI / 180 : 1;
+    const fromRad = angleUnit === 'DEG' ? 180 / Math.PI : 1;
+    switch (name) {
+      case 'SIN': {
+        if (angleUnit === 'DEG' && Math.abs(arg % 180) === 0) return 0;
+        return Math.sin(arg * toRad);
+      }
+      case 'COS': {
+        if (angleUnit === 'DEG' && Math.abs(arg % 180) === 90) return 0;
+        return Math.cos(arg * toRad);
+      }
+      case 'TAN': {
+        if (angleUnit === 'DEG' && Math.abs(arg % 180) === 90) return NaN;
+        if (angleUnit === 'DEG' && Math.abs(arg % 180) === 0) return 0;
+        return Math.tan(arg * toRad);
+      }
+      case 'SIN⁻¹':
+        return Math.asin(arg) * fromRad;
+      case 'COS⁻¹':
+        return Math.acos(arg) * fromRad;
+      case 'TAN⁻¹':
+        return Math.atan(arg) * fromRad;
+      case 'LN':
+        return arg <= 0 ? NaN : Math.log(arg);
+      case 'LOG':
+        return arg <= 0 ? NaN : Math.log10(arg);
+      case '√':
+        return arg < 0 ? NaN : Math.sqrt(arg);
+      case '10^':
+        return Math.pow(10, arg);
+      case 'e^':
+        return Math.exp(arg);
+      default:
+        return NaN;
+    }
+  }
+
+  function parsePostfix(): number {
+    let val = parsePrimary();
+    while (peek()?.type === 'postfix') {
+      const p = (consume() as { value: '%' | '!' }).value;
+      if (p === '%') {
+        val = val * 0.01;
+      } else if (p === '!') {
+        val = factorial(val);
+      }
+    }
+    return val;
+  }
+
+  function parsePrimary(): number {
+    const tok = peek();
+    if (!tok) return NaN;
+    if (tok.type === 'num') {
+      consume();
+      return tok.value;
+    }
+    if (tok.type === 'func') {
+      consume();
+      const inner = parseExpr();
+      if (peek()?.type === 'rparen') consume();
+      return applyFunc(tok.value, inner);
+    }
+    if (tok.type === 'lparen') {
+      consume();
+      const inner = parseExpr();
+      if (peek()?.type === 'rparen') consume();
+      return inner;
+    }
+    return NaN;
+  }
+
+  const result = parseExpr();
+  if (pos < tokens.length) return NaN;
+  return result;
+}
+
+export function buildAllTokens(state: CalcState): string[] {
+  const list = [...state.tokens];
+  if (state.currentInput !== '') {
+    list.push(state.currentInput);
+  }
+  return list;
+}
+
+export function getDisplayParts(
+  state: CalcState,
+  angleUnit: AngleUnit,
+  livePreviewOnTop: boolean,
+): {
+  mainValue: string;
+  isMutedZero: boolean;
+  expressionTokens: { text: string; isAccent: boolean }[];
+  previewResult: string | null;
+} {
+  if (state.error) {
+    return {
+      mainValue: state.error,
+      isMutedZero: false,
+      expressionTokens: [{ text: state.committedExpression || '', isAccent: false }],
+      previewResult: null,
+    };
+  }
+
+  if (state.justEvaluated && state.evaluatedResult !== null) {
+    const exprParts = tokenizeDisplayExpression(state.committedExpression);
+    exprParts.push({ text: '=', isAccent: true });
+    return {
+      mainValue: state.evaluatedResult,
+      isMutedZero: false,
+      expressionTokens: exprParts,
+      previewResult: null,
+    };
+  }
+
+  const allTokens = buildAllTokens(state);
+  const exprTokens: { text: string; isAccent: boolean }[] = [];
+
+  for (let i = 0; i < allTokens.length; i++) {
+    const tok = allTokens[i];
+    // Skip lone '0' when nothing else typed yet
+    if (allTokens.length === 1 && tok === '0' && state.tokens.length === 0) {
+      continue;
+    }
+    if (OPERATORS.has(tok)) {
+      exprTokens.push({ text: tok, isAccent: true });
+    } else if (tok.endsWith('%')) {
+      exprTokens.push({ text: tok.slice(0, -1), isAccent: false });
+      exprTokens.push({ text: '%', isAccent: true });
+    } else {
+      exprTokens.push({ text: tok, isAccent: false });
+    }
+  }
+
+  // Determine main display value
+  let mainValue = state.currentInput;
+  let isMutedZero = false;
+
+  if (state.tokens.length === 0) {
+    mainValue = state.currentInput || '0';
+    isMutedZero = mainValue === '0';
+  } else if (state.currentInput === '') {
+    const lastTok = state.tokens[state.tokens.length - 1];
+    if (lastTok === ')') {
+      const val = evaluateTokens(state.tokens, angleUnit);
+      mainValue = val !== null && Number.isFinite(val) ? formatNumericResult(val) : '0';
+    } else {
+      // Find last numeric token if an operator was just pressed (e.g., 175 × -> main stays 175)
+      const prevNum = [...state.tokens].reverse().find((t) => !OPERATORS.has(t) && !FUNC_TOKENS.has(t) && t !== '(');
+      if (OPERATORS.has(lastTok) && prevNum) {
+        mainValue = prevNum;
+      } else {
+        mainValue = '0';
+        isMutedZero = true;
+      }
+    }
+  }
+
+  // Live preview
+  let previewResult: string | null = null;
+  if (livePreviewOnTop && exprTokens.length > 0) {
+    const evalRes = evaluateTokens(allTokens, angleUnit);
+    if (evalRes !== null && Number.isFinite(evalRes)) {
+      const formatted = formatNumericResult(evalRes);
+      // Show preview when there's an expression/function/percent or multiple tokens
+      const hasOperation =
+        allTokens.length > 1 ||
+        allTokens.some((t) => t.endsWith('%') || t.endsWith('!') || t === 'π' || t === 'e');
+      if (hasOperation) {
+        previewResult = formatted;
+      }
+    }
+  }
+
+  return {
+    mainValue,
+    isMutedZero,
+    expressionTokens: exprTokens,
+    previewResult,
+  };
+}
+
+function tokenizeDisplayExpression(expr: string): { text: string; isAccent: boolean }[] {
+  if (!expr) return [];
+  const raw = expr.split(' ').filter(Boolean);
+  return raw.map((t) => ({
+    text: t,
+    isAccent: OPERATORS.has(t) || t === '%',
+  }));
+}
+
+export function inputDigit(state: CalcState, digit: string): CalcState {
+  if (state.justEvaluated || state.error) {
+    const next = digit === '.' ? '0.' : digit;
+    return {
+      ...INITIAL_CALC_STATE,
+      currentInput: next,
+    };
+  }
+
+  let curr = state.currentInput;
+  if (curr.endsWith('%') || curr.endsWith('!') || curr === 'π' || curr === 'e') {
+    return {
+      ...state,
+      tokens: [...state.tokens, curr, '×'],
+      currentInput: digit === '.' ? '0.' : digit,
+    };
+  }
+
+  if (digit === '.') {
+    if (curr.includes('.')) return state;
+    curr = curr === '' ? '0.' : curr + '.';
+  } else {
+    if (curr === '0' || curr === '') {
+      curr = digit;
+    } else if (curr === '-0') {
+      curr = '-' + digit;
+    } else if (curr.replace(/[-.]/g, '').length < 15) {
+      curr = curr + digit;
+    }
+  }
+
+  return {
+    ...state,
+    currentInput: curr,
+  };
+}
+
+export function inputOperator(state: CalcState, op: string): CalcState {
+  if (state.error) {
+    return INITIAL_CALC_STATE;
+  }
+
+  if (state.justEvaluated && state.evaluatedResult !== null) {
+    return {
+      tokens: [state.evaluatedResult, op],
+      currentInput: '',
+      justEvaluated: false,
+      committedExpression: '',
+      evaluatedResult: null,
+      error: null,
+    };
+  }
+
+  const tokens = [...state.tokens];
+  if (state.currentInput !== '') {
+    tokens.push(state.currentInput);
+    tokens.push(op);
+  } else if (tokens.length > 0 && OPERATORS.has(tokens[tokens.length - 1])) {
+    tokens[tokens.length - 1] = op;
+  } else if (tokens.length > 0) {
+    tokens.push(op);
+  } else {
+    tokens.push('0', op);
+  }
+
+  return {
+    ...state,
+    tokens,
+    currentInput: '',
+  };
+}
+
+export function inputPercent(state: CalcState): CalcState {
+  if (state.error) return INITIAL_CALC_STATE;
+
+  if (state.justEvaluated && state.evaluatedResult !== null) {
+    return {
+      ...INITIAL_CALC_STATE,
+      currentInput: state.evaluatedResult.endsWith('%') ? state.evaluatedResult : `${state.evaluatedResult}%`,
+    };
+  }
+
+  const curr = state.currentInput || '0';
+  if (curr.endsWith('%')) return state;
+  return {
+    ...state,
+    currentInput: `${curr}%`,
+  };
+}
+
+export function inputToggleSign(state: CalcState): CalcState {
+  if (state.error) return INITIAL_CALC_STATE;
+  if (state.justEvaluated && state.evaluatedResult !== null) {
+    const val = state.evaluatedResult;
+    const toggled = val.startsWith('-') ? val.slice(1) : val === '0' ? '0' : `-${val}`;
+    return {
+      ...INITIAL_CALC_STATE,
+      currentInput: toggled,
+    };
+  }
+  const curr = state.currentInput;
+  if (!curr || curr === '0') return state;
+  return {
+    ...state,
+    currentInput: curr.startsWith('-') ? curr.slice(1) : `-${curr}`,
+  };
+}
+
+export function inputBackspace(state: CalcState): CalcState {
+  if (state.justEvaluated || state.error) {
+    return INITIAL_CALC_STATE;
+  }
+  if (state.currentInput !== '') {
+    const next = state.currentInput.slice(0, -1);
+    return {
+      ...state,
+      currentInput: state.tokens.length === 0 && (next === '' || next === '-') ? '0' : next === '-' ? '' : next,
+    };
+  }
+  if (state.tokens.length > 0) {
+    const tokens = [...state.tokens];
+    const last = tokens.pop()!;
+    if (!OPERATORS.has(last) && !FUNC_TOKENS.has(last) && last !== '(' && last !== ')') {
+      return {
+        ...state,
+        tokens,
+        currentInput: last.slice(0, -1) || (tokens.length === 0 ? '0' : ''),
+      };
+    }
+    return {
+      ...state,
+      tokens,
+      currentInput: tokens.length === 0 ? '0' : '',
+    };
+  }
+  return INITIAL_CALC_STATE;
+}
+
+export function inputScientific(state: CalcState, key: string): CalcState {
+  let base = state;
+  if (state.justEvaluated || state.error) {
+    if (key === 'x^y' && state.evaluatedResult) {
+      return inputOperator(state, '^');
+    }
+    if (key === '!' && state.evaluatedResult) {
+      return {
+        ...INITIAL_CALC_STATE,
+        currentInput: `${state.evaluatedResult}!`,
+      };
+    }
+    base = INITIAL_CALC_STATE;
+  }
+
+  if (key === 'x^y') {
+    return inputOperator(base, '^');
+  }
+
+  if (key === '!') {
+    const curr = base.currentInput || '0';
+    if (curr.endsWith('!')) return base;
+    return {
+      ...base,
+      currentInput: `${curr}!`,
+    };
+  }
+
+  if (key === 'π' || key === 'e') {
+    const tokens = [...base.tokens];
+    if (base.currentInput !== '' && !(tokens.length === 0 && base.currentInput === '0')) {
+      tokens.push(base.currentInput, '×');
+    }
+    return {
+      ...base,
+      tokens,
+      currentInput: key,
+    };
+  }
+
+  if (key === '(') {
+    const tokens = [...base.tokens];
+    if (base.currentInput !== '' && !(tokens.length === 0 && base.currentInput === '0')) {
+      tokens.push(base.currentInput, '×');
+    }
+    tokens.push('(');
+    return {
+      ...base,
+      tokens,
+      currentInput: '',
+    };
+  }
+
+  if (key === ')') {
+    const tokens = [...base.tokens];
+    if (base.currentInput !== '') {
+      tokens.push(base.currentInput);
+    }
+    tokens.push(')');
+    return {
+      ...base,
+      tokens,
+      currentInput: '',
+    };
+  }
+
+  // Function like SIN, COS, TAN, LN, LOG, √, SIN⁻¹, COS⁻¹, TAN⁻¹, 10^, e^
+  const funcTok = `${key}(`;
+  const tokens = [...base.tokens];
+  if (base.currentInput !== '' && !(tokens.length === 0 && base.currentInput === '0')) {
+    tokens.push(base.currentInput, '×');
+  }
+  tokens.push(funcTok);
+  return {
+    ...base,
+    tokens,
+    currentInput: '',
+  };
+}
+
+export function evaluateEquals(
+  state: CalcState,
+  angleUnit: AngleUnit = 'DEG',
+): { nextState: CalcState; historyEntry: { expression: string; result: string } | null } {
+  if (state.justEvaluated || state.error) {
+    return { nextState: state, historyEntry: null };
+  }
+
+  const tokens = buildAllTokens(state);
+  if (tokens.length === 0) {
+    return { nextState: state, historyEntry: null };
+  }
+
+  // Build readable expression string
+  const exprStr = formatExpressionForHistory(tokens);
+  const res = evaluateTokens(tokens, angleUnit);
+  if (res === null || !Number.isFinite(res)) {
+    return {
+      nextState: {
+        ...INITIAL_CALC_STATE,
+        committedExpression: exprStr,
+        error: 'Error',
+      },
+      historyEntry: null,
+    };
+  }
+
+  const formatted = formatNumericResult(res);
+  return {
+    nextState: {
+      tokens: [],
+      currentInput: formatted,
+      justEvaluated: true,
+      committedExpression: exprStr,
+      evaluatedResult: formatted,
+      error: null,
+    },
+    historyEntry: {
+      expression: exprStr,
+      result: formatted,
+    },
+  };
+}
+
+function formatExpressionForHistory(tokens: string[]): string {
+  // Auto close parens for clean history text
+  const cleaned = [...tokens];
+  while (cleaned.length > 0 && OPERATORS.has(cleaned[cleaned.length - 1])) {
+    cleaned.pop();
+  }
+  let openParens = 0;
+  for (const t of cleaned) {
+    if (t === '(' || FUNC_TOKENS.has(t)) openParens++;
+    else if (t === ')') openParens = Math.max(0, openParens - 1);
+  }
+  while (openParens > 0) {
+    cleaned.push(')');
+    openParens--;
+  }
+
+  let out = '';
+  for (let i = 0; i < cleaned.length; i++) {
+    const t = cleaned[i];
+    if (FUNC_TOKENS.has(t) || t === '(') {
+      out += (out && !out.endsWith(' ') && !out.endsWith('(') ? ' ' : '') + t;
+    } else if (t === ')') {
+      out += ')';
+    } else if (OPERATORS.has(t)) {
+      out += ` ${t} `;
+    } else {
+      out += t;
+    }
+  }
+  return out.trim();
+}

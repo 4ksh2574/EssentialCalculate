@@ -1,0 +1,6 @@
+{
+  "name": "Essential Calculate",
+  "description": "Tactile dot-matrix calculator, scientific evaluator, and 11-category unit & currency converter with live skins and synthesized sound profiles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
