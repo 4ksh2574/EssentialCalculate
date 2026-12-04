@@ -424,7 +424,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                 className="font-condensed text-[11px] font-bold tracking-[0.22em] opacity-30"
                 style={{ color: skin.inkMuted }}
               >
-                POP CALC
+                ESSENTIAL CALC
               </span>
             </motion.div>
           )}

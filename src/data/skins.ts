@@ -253,7 +253,6 @@ export interface StoreMaterialCard {
   id: MaterialId;
   code: string;
   name: string;
-  price: string;
   bg: string;
   keyBg: string;
   numColor: string;
@@ -265,7 +264,6 @@ export const STORE_MATERIALS: StoreMaterialCard[] = [
     id: 'chrome',
     code: 'M-CRM',
     name: 'CHROME',
-    price: '₹89.00',
     bg: 'linear-gradient(155deg, #2C3038 0%, #15171C 100%)',
     keyBg: 'rgba(255,255,255,0.10)',
     numColor: '#F3F5F8',
@@ -275,7 +273,6 @@ export const STORE_MATERIALS: StoreMaterialCard[] = [
     id: 'glass',
     code: 'M-GLS',
     name: 'GLASS',
-    price: '₹89.00',
     bg: 'linear-gradient(155deg, #1E2836 0%, #0D131B 100%)',
     keyBg: 'rgba(255,255,255,0.14)',
     numColor: '#FFFFFF',
@@ -285,7 +282,6 @@ export const STORE_MATERIALS: StoreMaterialCard[] = [
     id: 'wood',
     code: 'M-WUD',
     name: 'WOOD',
-    price: '₹89.00',
     bg: 'linear-gradient(155deg, #3A2718 0%, #23160C 100%)',
     keyBg: 'rgba(245,212,175,0.12)',
     numColor: '#F7E2C6',
@@ -295,7 +291,6 @@ export const STORE_MATERIALS: StoreMaterialCard[] = [
     id: 'neon',
     code: 'M-NEO',
     name: 'NEON',
-    price: '₹89.00',
     bg: 'linear-gradient(155deg, #0D1512 0%, #070A09 100%)',
     keyBg: 'rgba(57, 255, 136, 0.12)',
     numColor: '#4ADE80',
@@ -305,7 +300,6 @@ export const STORE_MATERIALS: StoreMaterialCard[] = [
     id: 'mechanical',
     code: 'M-MEC',
     name: 'MECHANICAL',
-    price: '₹149.00',
     bg: 'linear-gradient(155deg, #2A2C30 0%, #17191C 100%)',
     keyBg: 'rgba(255,255,255,0.12)',
     numColor: '#F8FAFC',
@@ -313,10 +307,10 @@ export const STORE_MATERIALS: StoreMaterialCard[] = [
   },
 ];
 
-export const STORE_SKIN_CARDS: { id: SkinId; code: string; name: string; price: string }[] = [
-  { id: 'matcha', code: 'MAT-06', name: 'MATCHA', price: '₹49.00' },
-  { id: 'frost', code: 'FRS-07', name: 'FROST', price: '₹49.00' },
-  { id: 'velvet', code: 'VLV-08', name: 'VELVET', price: '₹49.00' },
+export const STORE_SKIN_CARDS: { id: SkinId; code: string; name: string }[] = [
+  { id: 'matcha', code: 'MAT-06', name: 'MATCHA' },
+  { id: 'frost', code: 'FRS-07', name: 'FROST' },
+  { id: 'velvet', code: 'VLV-08', name: 'VELVET' },
 ];
 
 export const APP_ICONS = [

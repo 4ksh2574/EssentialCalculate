@@ -127,7 +127,7 @@ export const RateModal: React.FC<RateModalProps> = ({
             style={{ backgroundColor: skin.sheetBg, color: skin.ink }}
           >
             <h3 className="font-condensed text-[21px] font-bold tracking-wide uppercase">
-              RATE POPCALC
+              RATE ESSENTIALCALC
             </h3>
             <p className="text-[12px] mt-1 mb-4" style={{ color: skin.inkMuted }}>
               Enjoying the tactile keypad and skins?

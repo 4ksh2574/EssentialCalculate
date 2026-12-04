@@ -196,9 +196,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   <div className="font-condensed text-[22px] font-bold tracking-wider leading-tight mt-0.5">
                     DUNESDAY
                   </div>
-                  <div className="flex items-center gap-1.5 mt-1 text-[12px] font-bold tabular-nums">
-                    <span>₹299.00</span>
-                    <span className="line-through opacity-50 text-[11px]">₹400.00</span>
+                  <div className="mt-1 text-[11px] font-medium text-amber-100/75">
+                    Mirage & Reckoning
                   </div>
                 </div>
 
@@ -253,12 +252,6 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                       <span className="font-condensed text-[17px] font-bold tracking-wide uppercase">
                         SKIN STORE
                       </span>
-                      <span
-                        className="px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider uppercase"
-                        style={{ backgroundColor: skin.accent, color: skin.accentText }}
-                      >
-                        71% OFF
-                      </span>
                     </div>
                     <div className="text-[11px] font-medium" style={{ color: skin.inkMuted }}>
                       3 skins and 5 materials
@@ -307,7 +300,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   })}
                 </div>
                 <p className="text-[11px] mb-4" style={{ color: skin.inkMuted }}>
-                  Updates once you leave PopCalc
+                  Updates once you leave EssentialCalc
                 </p>
 
                 <div className="flex flex-col gap-3.5 pt-2" style={{ borderTop: `1px solid ${skin.divider}` }}>
@@ -322,7 +315,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   <ToggleRow
                     icon={<PlayCircle className="w-4 h-4" />}
                     title="LAUNCH ANIMATION"
-                    subtitle="The intro when PopCalc opens"
+                    subtitle="The intro when EssentialCalc opens"
                     checked={settings.launchAnimation}
                     onChange={(v) => onUpdateSettings({ launchAnimation: v })}
                     skin={skin}
@@ -514,7 +507,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                       <Star className="w-4 h-4" />
                     </span>
                     <span className="font-condensed text-[14px] font-bold tracking-wide uppercase">
-                      RATE POPCALC
+                      RATE ESSENTIALCALC
                     </span>
                   </div>
                   <ChevronRight className="w-4 h-4" style={{ color: skin.inkMuted }} />
@@ -587,13 +580,13 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   className="text-[10px] font-semibold tracking-[0.16em] uppercase"
                   style={{ color: skin.inkMuted }}
                 >
-                  POPCALC • VERSION 1.7.5
+                  ESSENTIALCALC • VERSION 1.0.0
                 </span>
                 <span
-                  className="text-[9px] font-semibold tracking-[0.16em] uppercase opacity-75"
+                  className="text-[10px] font-semibold tracking-[0.14em] opacity-80"
                   style={{ color: skin.inkMuted }}
                 >
-                  OFFLINE • NO ADS • NO TRACKING
+                  An Λlρηαχ product
                 </span>
               </div>
             </div>

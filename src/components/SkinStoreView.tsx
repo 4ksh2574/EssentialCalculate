@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowLeft, Check, ChevronRight, Lock } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight } from 'lucide-react';
 import { ALL_SKINS, STORE_MATERIALS, STORE_SKIN_CARDS } from '../data/skins';
 import { MaterialId, SettingsState, SkinId, SkinTheme } from '../types/calculator';
 
@@ -11,7 +11,6 @@ interface SkinStoreViewProps {
   onUnlockAndApplySkin: (skinId: SkinId) => void;
   onUnlockMaterial: (materialId: MaterialId) => void;
   onUnlockEverything: () => void;
-  onRestorePurchases: () => void;
 }
 
 export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
@@ -21,10 +20,8 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
   onUnlockAndApplySkin,
   onUnlockMaterial,
   onUnlockEverything,
-  onRestorePurchases,
 }) => {
   const [bundleOpen, setBundleOpen] = useState(false);
-  const isUnlocked = (id: string) => settings.unlockedItems.includes(id);
 
   return (
     <motion.div
@@ -55,7 +52,7 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
 
       {/* Scrollable Store Content */}
       <div className="flex-1 overflow-y-auto px-5 pb-10 no-scrollbar">
-        {/* EVERYTHING BUNDLE */}
+        {/* EVERYTHING COLLECTION */}
         <button
           type="button"
           onClick={() => setBundleOpen(true)}
@@ -63,23 +60,17 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
           style={{ backgroundColor: skin.cardBg }}
         >
           <div>
-            <span
-              className="inline-block px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase mb-1"
-              style={{ backgroundColor: skin.accent, color: skin.accentText }}
-            >
-              71% OFF
-            </span>
             <div className="font-condensed text-[22px] font-bold tracking-wide uppercase leading-tight">
               EVERYTHING
             </div>
             <div className="text-[11px] font-medium mt-0.5" style={{ color: skin.inkMuted }}>
-              3 skins, 5 materials. One payment.
+              All skins & 5 tactile materials included
             </div>
             <div
               className="flex items-center gap-1 font-condensed text-[12px] font-bold tracking-wider uppercase mt-2"
               style={{ color: skin.accent }}
             >
-              <span>SEE THE BUNDLE</span>
+              <span>VIEW COLLECTION</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </div>
           </div>
@@ -129,9 +120,8 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
             <div className="font-condensed text-[23px] font-bold tracking-wider leading-tight">
               DUNESDAY
             </div>
-            <div className="flex items-center gap-1.5 mt-1 text-[12px] font-bold tabular-nums">
-              <span>₹299.00</span>
-              <span className="line-through opacity-50 text-[11px]">₹400.00</span>
+            <div className="mt-1 text-[11px] font-medium text-amber-100/75">
+              Mirage & Reckoning
             </div>
           </div>
 
@@ -161,14 +151,13 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
             LIMITED DROP
           </h2>
           <span className="text-[11px] font-medium" style={{ color: skin.inkMuted }}>
-            38 days left
+            Special editions
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-3 mb-7">
           {(['mirage', 'reckoning'] as const).map((id) => {
             const s = ALL_SKINS[id];
-            const unlocked = isUnlocked(id);
             const active = settings.skin === id;
             const code = id === 'mirage' ? 'LTD-MRG' : 'LTD-RCK';
             return (
@@ -210,22 +199,18 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onUnlockAndApplySkin(id)}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums cursor-pointer"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer"
                     style={{
-                      backgroundColor: active || unlocked ? skin.accentSoft : skin.accent,
-                      color: active || unlocked ? skin.accent : skin.accentText,
+                      backgroundColor: active ? skin.accent : skin.accentSoft,
+                      color: active ? skin.accentText : skin.accent,
                     }}
                   >
                     {active ? (
                       <>
                         <Check className="w-3 h-3" /> ACTIVE
                       </>
-                    ) : unlocked ? (
-                      'APPLY'
                     ) : (
-                      <>
-                        <Lock className="w-2.5 h-2.5" /> ₹200.00
-                      </>
+                      'APPLY'
                     )}
                   </button>
                 </div>
@@ -244,7 +229,6 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
 
         <div className="grid grid-cols-2 gap-3 mb-7">
           {STORE_MATERIALS.map((mat) => {
-            const unlocked = isUnlocked(`mat-${mat.id}`);
             const active = settings.material === mat.id;
             return (
               <div key={mat.id} className="flex flex-col">
@@ -288,22 +272,18 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onUnlockMaterial(mat.id)}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums cursor-pointer"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer"
                     style={{
-                      backgroundColor: active || unlocked ? skin.accentSoft : skin.accent,
-                      color: active || unlocked ? skin.accent : skin.accentText,
+                      backgroundColor: active ? skin.accent : skin.accentSoft,
+                      color: active ? skin.accentText : skin.accent,
                     }}
                   >
                     {active ? (
                       <>
                         <Check className="w-3 h-3" /> ON
                       </>
-                    ) : unlocked ? (
-                      'USE'
                     ) : (
-                      <>
-                        <Lock className="w-2.5 h-2.5" /> {mat.price}
-                      </>
+                      'USE'
                     )}
                   </button>
                 </div>
@@ -320,10 +300,9 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
           A new face for every numeral and key.
         </p>
 
-        <div className="grid grid-cols-2 gap-3 mb-8">
+        <div className="grid grid-cols-2 gap-3 mb-4">
           {STORE_SKIN_CARDS.map((card) => {
             const s = ALL_SKINS[card.id];
-            const unlocked = isUnlocked(card.id);
             const active = settings.skin === card.id;
             return (
               <div key={card.id} className="flex flex-col">
@@ -361,22 +340,18 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onUnlockAndApplySkin(card.id)}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums cursor-pointer"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer"
                     style={{
-                      backgroundColor: active || unlocked ? skin.accentSoft : skin.accent,
-                      color: active || unlocked ? skin.accent : skin.accentText,
+                      backgroundColor: active ? skin.accent : skin.accentSoft,
+                      color: active ? skin.accentText : skin.accent,
                     }}
                   >
                     {active ? (
                       <>
                         <Check className="w-3 h-3" /> ACTIVE
                       </>
-                    ) : unlocked ? (
-                      'APPLY'
                     ) : (
-                      <>
-                        <Lock className="w-2.5 h-2.5" /> {card.price}
-                      </>
+                      'APPLY'
                     )}
                   </button>
                 </div>
@@ -384,21 +359,9 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
             );
           })}
         </div>
-
-        {/* Restore Purchases */}
-        <div className="flex justify-center">
-          <button
-            type="button"
-            onClick={onRestorePurchases}
-            className="font-condensed text-[12px] font-bold tracking-widest uppercase px-4 py-2 rounded-full cursor-pointer hover:opacity-80"
-            style={{ color: skin.inkMuted }}
-          >
-            RESTORE PURCHASES
-          </button>
-        </div>
       </div>
 
-      {/* Everything Bundle Modal */}
+      {/* Collection Details Modal */}
       <AnimatePresence>
         {bundleOpen && (
           <div className="absolute inset-0 z-50 flex items-center justify-center p-5 bg-black/50">
@@ -409,17 +372,11 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
               className="w-full rounded-3xl p-5 shadow-2xl"
               style={{ backgroundColor: skin.sheetBg, color: skin.ink }}
             >
-              <span
-                className="inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase mb-2"
-                style={{ backgroundColor: skin.accent, color: skin.accentText }}
-              >
-                71% OFF BUNDLE
-              </span>
               <h3 className="font-condensed text-[24px] font-bold tracking-wide uppercase">
                 EVERYTHING PACK
               </h3>
               <p className="text-[13px] mt-1 mb-4" style={{ color: skin.inkMuted }}>
-                Unlock Mirage, Reckoning, Matcha, Frost, Velvet, and all 5 tactile materials (Chrome, Glass, Wood, Neon, Mechanical) with synced sounds.
+                Includes Mirage, Reckoning, Matcha, Frost, Velvet, and all 5 tactile materials (Chrome, Glass, Wood, Neon, Mechanical) with synced sounds.
               </p>
               <div className="flex items-center gap-2">
                 <button
@@ -431,7 +388,7 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
                   className="flex-1 py-2.5 rounded-xl font-condensed text-[15px] font-bold tracking-wider uppercase cursor-pointer active:scale-95 transition-transform"
                   style={{ backgroundColor: skin.accent, color: skin.accentText }}
                 >
-                  TRY & UNLOCK ALL
+                  ENABLE ALL
                 </button>
                 <button
                   type="button"

@@ -492,11 +492,7 @@ export default function App() {
                       'mat-mechanical',
                     ],
                   }));
-                  showToast('UNLOCKED ALL SKINS & MATERIALS');
-                }}
-                onRestorePurchases={() => {
-                  feedback('toggle');
-                  showToast('PURCHASES RESTORED');
+                  showToast('ENABLED ALL SKINS & MATERIALS');
                 }}
               />
             </div>
