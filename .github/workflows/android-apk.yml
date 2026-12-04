@@ -20,7 +20,7 @@ jobs:
       - name: Checkout release source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          ref: ${{ github.event.release.target_commitish || github.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
