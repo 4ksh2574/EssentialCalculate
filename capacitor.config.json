@@ -1,0 +1,8 @@
+{
+  "appId": "com.axo.essentialcalculate",
+  "appName": "Essential Calculate",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
