@@ -1,347 +1,5 @@
-import React, { useMemo } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { SkinTheme } from '../types/calculator';
-
-// Exact 7x12 (or narrower for punctuation/1) dot-matrix bitmap definitions
-// '#' = dot, '.' = empty
-const GLYPHS: Record<string, string[]> = {
-  '0': [
-    '..###..',
-    '.#####.',
-    '##...##',
-    '##...##',
-    '##...##',
-    '##...##',
-    '##...##',
-    '##...##',
-    '##...##',
-    '##...##',
-    '.#####.',
-    '..###..',
-  ],
-  '1': [
-    '..###',
-    '.####',
-    '##.##',
-    '...##',
-    '...##',
-    '...##',
-    '...##',
-    '...##',
-    '...##',
-    '...##',
-    '...##',
-    '...##',
-  ],
-  '2': [
-    '.#####.',
-    '#######',
-    '##...##',
-    '.....##',
-    '....##.',
-    '...##..',
-    '..##...',
-    '.##....',
-    '##.....',
-    '##.....',
-    '#######',
-    '#######',
-  ],
-  '3': [
-    '.#####.',
-    '#######',
-    '##...##',
-    '.....##',
-    '....##.',
-    '..####.',
-    '..####.',
-    '....##.',
-    '.....##',
-    '##...##',
-    '#######',
-    '.#####.',
-  ],
-  '4': [
-    '....##.',
-    '...###.',
-    '..####.',
-    '.##.##.',
-    '##..##.',
-    '##..##.',
-    '##..##.',
-    '#######',
-    '#######',
-    '....##.',
-    '....##.',
-    '....##.',
-  ],
-  '5': [
-    '#######',
-    '#######',
-    '##.....',
-    '##.....',
-    '######.',
-    '#######',
-    '.....##',
-    '.....##',
-    '.....##',
-    '##...##',
-    '#######',
-    '.#####.',
-  ],
-  '6': [
-    '..####.',
-    '.######',
-    '##.....',
-    '##.....',
-    '######.',
-    '#######',
-    '##...##',
-    '##...##',
-    '##...##',
-    '##...##',
-    '#######',
-    '.#####.',
-  ],
-  '7': [
-    '#######',
-    '#######',
-    '.....##',
-    '....##.',
-    '....##.',
-    '...##..',
-    '...##..',
-    '..##...',
-    '..##...',
-    '.##....',
-    '.##....',
-    '.##....',
-  ],
-  '8': [
-    '.#####.',
-    '#######',
-    '##...##',
-    '##...##',
-    '.#####.',
-    '..###..',
-    '.#####.',
-    '##...##',
-    '##...##',
-    '##...##',
-    '#######',
-    '.#####.',
-  ],
-  '9': [
-    '.#####.',
-    '#######',
-    '##...##',
-    '##...##',
-    '##...##',
-    '#######',
-    '.######',
-    '.....##',
-    '.....##',
-    '....##.',
-    '.#####.',
-    '.####..',
-  ],
-  '.': [
-    '...',
-    '...',
-    '...',
-    '...',
-    '...',
-    '...',
-    '...',
-    '...',
-    '...',
-    '...',
-    '##.',
-    '##.',
-  ],
-  ',': [
-    '...',
-    '...',
-    '...',
-    '...',
-    '...',
-    '...',
-    '...',
-    '...',
-    '...',
-    '.##',
-    '.##',
-    '##.',
-  ],
-  '-': [
-    '.....',
-    '.....',
-    '.....',
-    '.....',
-    '.....',
-    '#####',
-    '#####',
-    '.....',
-    '.....',
-    '.....',
-    '.....',
-    '.....',
-  ],
-  '+': [
-    '.....',
-    '.....',
-    '..#..',
-    '..#..',
-    '..#..',
-    '#####',
-    '..#..',
-    '..#..',
-    '..#..',
-    '.....',
-    '.....',
-    '.....',
-  ],
-  '%': [
-    '.##...#',
-    '####.##',
-    '##.#.#.',
-    '.##.##.',
-    '....#..',
-    '...#...',
-    '..#....',
-    '.##.##.',
-    '.#.#.##',
-    '##.####',
-    '#...##.',
-    '.......',
-  ],
-  e: [
-    '......',
-    '......',
-    '......',
-    '.####.',
-    '######',
-    '##..##',
-    '######',
-    '##....',
-    '##..##',
-    '.####.',
-    '......',
-    '......',
-  ],
-  E: [
-    '#####',
-    '#####',
-    '##...',
-    '##...',
-    '####.',
-    '####.',
-    '##...',
-    '##...',
-    '##...',
-    '##...',
-    '#####',
-    '#####',
-  ],
-  π: [
-    '.......',
-    '.......',
-    '#######',
-    '#######',
-    '.##.##.',
-    '.##.##.',
-    '.##.##.',
-    '.##.##.',
-    '.##.##.',
-    '.##.##.',
-    '.##..##',
-    '.......',
-  ],
-  '!': [
-    '##',
-    '##',
-    '##',
-    '##',
-    '##',
-    '##',
-    '##',
-    '##',
-    '..',
-    '..',
-    '##',
-    '##',
-  ],
-  '৳': [
-    '.##....',
-    '.####..',
-    '..##...',
-    '..##.##',
-    '#######',
-    '..##...',
-    '..##.##',
-    '..##.##',
-    '..##.##',
-    '..##.##',
-    '..#####',
-    '...###.',
-  ],
-  $: [
-    '...#...',
-    '.#####.',
-    '##.#.##',
-    '##.#...',
-    '.####..',
-    '..####.',
-    '...#.##',
-    '##.#.##',
-    '.#####.',
-    '...#...',
-    '.......',
-    '.......',
-  ],
-  '€': [
-    '..####.',
-    '.##..##',
-    '##.....',
-    '#####..',
-    '##.....',
-    '#####..',
-    '##.....',
-    '.##..##',
-    '..####.',
-    '.......',
-    '.......',
-    '.......',
-  ],
-  '£': [
-    '..####.',
-    '.##..##',
-    '.##....',
-    '####...',
-    '.##....',
-    '.##....',
-    '.##....',
-    '#######',
-    '#######',
-    '.......',
-    '.......',
-    '.......',
-  ],
-  '₹': [
-    '######',
-    '######',
-    '...##.',
-    '######',
-    '...##.',
-    '.####.',
-    '##....',
-    '.##...',
-    '..##..',
-    '...##.',
-    '....##',
-    '......',
-  ],
-};
 
 interface DotMatrixDisplayProps {
   value: string;
@@ -353,9 +11,80 @@ interface DotMatrixDisplayProps {
   baseHeight?: number;
   maxWidth?: number;
   className?: string;
+  evaluateTick?: number;
+  clearTick?: number;
+  replaceTick?: number;
+  isEvaluated?: boolean;
 }
 
-export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = ({
+interface CharSlot {
+  ch: string;
+  cx: number;
+  width: number;
+  stableKey: string;
+}
+
+const SYMBOL_CHARS = new Set(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.', ',', '-', '+', '%', 'e', 'E', 'π', '!', '$', '€', '£', '₹', '৳']);
+
+function getCharAdvance(ch: string, legacyFont: boolean): number {
+  if (legacyFont) {
+    if (ch === '1') return 45;
+    if (ch === ',' || ch === '.') return 28;
+    if (ch === '!') return 30;
+    if (ch === '-') return 42;
+    if (ch === '+') return 52;
+    if (ch === '%') return 78;
+    if (ch === 'e' || ch === 'E') return 55;
+    if (ch === 'π') return 58;
+    if (ch >= '0' && ch <= '9') return 58;
+    return 60;
+  }
+  // Barlow Condensed
+  if (ch === '1') return 35;
+  if (ch === ',' || ch === '.') return 23;
+  if (ch === '!') return 26;
+  if (ch === '-') return 34;
+  if (ch === '+') return 44;
+  if (ch === '%') return 62;
+  if (ch === 'e' || ch === 'E') return 44;
+  if (ch === 'π') return 48;
+  if (ch >= '0' && ch <= '9') return 46;
+  return 48;
+}
+
+function buildCharSlots(value: string, legacyFont: boolean): { slots: CharSlot[]; totalWidth: number } {
+  const chars = Array.from(value);
+  let cursor = 0;
+  let digitIdx = 0;
+  const slots: CharSlot[] = [];
+
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    const w = getCharAdvance(ch, legacyFont);
+    let stableKey: string;
+    if (i === 0 && ch === '-') {
+      stableKey = 'sign-neg';
+    } else if (ch === ',') {
+      const remainingNonCommas = chars.slice(i + 1).filter((c) => c !== ',').length;
+      stableKey = `comma-${remainingNonCommas}`;
+    } else {
+      stableKey = `char-${digitIdx}`;
+      digitIdx += 1;
+    }
+
+    slots.push({
+      ch,
+      cx: cursor + w / 2,
+      width: w,
+      stableKey,
+    });
+    cursor += w;
+  }
+
+  return { slots, totalWidth: Math.max(1, cursor) };
+}
+
+export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
   value,
   skin,
   legacyFont,
@@ -365,145 +94,252 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = ({
   baseHeight = 112,
   maxWidth = 340,
   className = '',
+  evaluateTick = 0,
+  clearTick = 0,
+  replaceTick = 0,
+  isEvaluated = false,
 }) => {
+  const rawUid = useId().replace(/:/g, '');
+  const patternId = `dot-pat-${rawUid}`;
+
   const fillColor = colorOverride ?? (isMuted ? skin.inkZero : skin.ink);
   const show3DShadow = !liteEffectsMode && !isMuted && !skin.isBlueprint;
+  const fontFamily = legacyFont ? 'var(--font-legacy), sans-serif' : 'var(--font-display), sans-serif';
+  const containerH = Math.round(baseHeight * 1.18);
 
-  // Check if all characters have dot-matrix glyphs
-  const allHaveGlyphs = useMemo(
-    () => Array.from(value).every((ch) => Boolean(GLYPHS[ch])),
+  const isSymbolic = useMemo(
+    () => value.length > 0 && Array.from(value).every((ch) => SYMBOL_CHARS.has(ch)),
     [value],
   );
 
-  // Compute responsive height so long strings stay single-line
+  // Track last active display for upward clear swoosh without blocking typing
+  const lastDisplayRef = useRef<{ value: string; legacyFont: boolean }>({ value, legacyFont });
+  const prevClearRef = useRef(clearTick);
+  const [swooshGhost, setSwooshGhost] = useState<{ key: number; text: string; legacyFont: boolean } | null>(null);
+
+  useEffect(() => {
+    if (clearTick !== prevClearRef.current) {
+      prevClearRef.current = clearTick;
+      if (!liteEffectsMode && clearTick > 0 && lastDisplayRef.current.value !== '0') {
+        setSwooshGhost({
+          key: clearTick,
+          text: lastDisplayRef.current.value,
+          legacyFont: lastDisplayRef.current.legacyFont,
+        });
+        const t = window.setTimeout(() => setSwooshGhost(null), 210);
+        return () => window.clearTimeout(t);
+      }
+    }
+  }, [clearTick, liteEffectsMode]);
+
+  useEffect(() => {
+    lastDisplayRef.current = { value, legacyFont };
+  }, [value, legacyFont]);
+
   const charCount = value.length;
   const targetHeight = useMemo(() => {
-    if (charCount <= 4) return baseHeight;
-    if (charCount <= 6) return Math.round(baseHeight * 0.82);
-    if (charCount <= 9) return Math.round(baseHeight * 0.62);
-    if (charCount <= 12) return Math.round(baseHeight * 0.45);
-    if (charCount <= 16) return Math.round(baseHeight * 0.34);
-    return Math.round(baseHeight * 0.27);
-  }, [charCount, baseHeight]);
+    if (legacyFont) {
+      if (charCount <= 4) return baseHeight;
+      if (charCount <= 6) return Math.round(baseHeight * 0.86);
+      if (charCount <= 9) return Math.round(baseHeight * 0.68);
+      if (charCount <= 12) return Math.round(baseHeight * 0.52);
+      if (charCount <= 16) return Math.round(baseHeight * 0.4);
+      return Math.round(baseHeight * 0.32);
+    }
+    if (charCount <= 5) return Math.round(baseHeight * 1.12);
+    if (charCount <= 8) return Math.round(baseHeight * 0.96);
+    if (charCount <= 11) return Math.round(baseHeight * 0.78);
+    if (charCount <= 15) return Math.round(baseHeight * 0.58);
+    return Math.round(baseHeight * 0.45);
+  }, [charCount, baseHeight, legacyFont]);
 
-  // If Blueprint or Legacy Font is OFF or contains non-glyph text like "Error", render crisp typographic/blueprint display
-  if (!legacyFont || skin.isBlueprint || !allHaveGlyphs) {
-    const fontSize = Math.round(targetHeight * 1.02);
-    const isBlueprint = skin.isBlueprint;
+  // SVG internal coordinate system at fixed fontSize = 100
+  const svgFontSize = 100;
+  const glyphVisualH = legacyFont ? 76 : 82;
+  const baselineY = 82;
+
+  const { slots, totalWidth } = useMemo(
+    () => (isSymbolic ? buildCharSlots(value, legacyFont) : { slots: [], totalWidth: maxWidth }),
+    [value, legacyFont, isSymbolic, maxWidth],
+  );
+
+  const scale = useMemo(() => {
+    if (!isSymbolic) return 1;
+    const scaleByH = targetHeight / glyphVisualH;
+    const scaleByW = maxWidth / (totalWidth + 14);
+    return Math.min(scaleByH, scaleByW);
+  }, [isSymbolic, targetHeight, glyphVisualH, maxWidth, totalWidth]);
+
+  const centeredX = (maxWidth - totalWidth * scale) / 2;
+  const centeredY = (containerH - 100 * scale) / 2;
+
+  // Halftone dot spacing tuned so ~6-7 dots span across a digit stroke cleanly
+  const patStep = legacyFont ? 4.8 : 4.5;
+  const patRadius = legacyFont ? 1.15 : 1.08;
+  const shadowDx = legacyFont ? 5.6 : 5.0;
+  const shadowDy = legacyFont ? 6.6 : 6.0;
+
+  // Trigger clean CSS answer impact on '=' and fresh pop on replace
+  const showEvalImpact = !liteEffectsMode && isEvaluated && evaluateTick > 0 && !isMuted;
+  const impactKey = showEvalImpact ? `eval-${evaluateTick}` : `input-${replaceTick}`;
+  const impactClass = showEvalImpact
+    ? 'anim-answer-impact'
+    : !liteEffectsMode && replaceTick > 0 && !isMuted
+      ? 'anim-digit-pop'
+      : '';
+
+  if (!isSymbolic) {
+    const wordSize = Math.min(Math.round(targetHeight * 0.78), Math.floor(maxWidth / Math.max(1, charCount * 0.56)));
     return (
       <div
         className={`flex items-center justify-center select-none overflow-hidden whitespace-nowrap ${className}`}
-        style={{ minHeight: baseHeight }}
+        style={{ height: containerH }}
       >
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span
-            key={value}
-            initial={liteEffectsMode ? { opacity: 0.7 } : { scale: 0.94, opacity: 0.6 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ duration: liteEffectsMode ? 0.08 : 0.14, ease: [0.16, 1, 0.3, 1] }}
-            className="tabular-nums font-bold tracking-tight leading-none inline-block text-center"
-            style={{
-              fontFamily: "var(--font-sans)",
-              fontSize: `${Math.min(fontSize, Math.floor((maxWidth / Math.max(1, charCount * 0.62))))}px`,
-              color: isBlueprint ? 'transparent' : fillColor,
-              WebkitTextStroke: isBlueprint
-                ? `2px ${colorOverride ?? (isMuted ? 'rgba(255,255,255,0.4)' : '#FFFFFF')}`
-                : undefined,
-              textShadow: show3DShadow
-                ? `4px 5px 0px ${skin.shadowDot}`
-                : undefined,
-            }}
-          >
-            {value}
-          </motion.span>
-        </AnimatePresence>
+        <span
+          key={impactKey}
+          className={`tabular-nums font-bold tracking-tight leading-none inline-block text-center ${impactClass}`}
+          style={{
+            fontFamily,
+            fontSize: `${wordSize}px`,
+            color: skin.isBlueprint ? 'transparent' : fillColor,
+            WebkitTextStroke: skin.isBlueprint
+              ? `2px ${colorOverride ?? (isMuted ? 'rgba(255,255,255,0.4)' : '#FFFFFF')}`
+              : undefined,
+            textShadow: show3DShadow ? `4px 5px 0px ${skin.shadowDot}` : undefined,
+          }}
+        >
+          {value}
+        </span>
       </div>
     );
   }
 
-  // Render true dot-matrix SVG
-  const dotPitch = 10; // grid units per cell
-  const dotRadius = 4.2;
-  const charGap = 13; // horizontal gap between glyphs in SVG units
-
-  let cursorX = 0;
-  const glyphsLayout: { ch: string; x: number; rows: string[] }[] = [];
-  for (let i = 0; i < value.length; i++) {
-    const ch = value[i];
-    const rows = GLYPHS[ch];
-    const cols = rows[0].length;
-    glyphsLayout.push({ ch, x: cursorX, rows });
-    cursorX += cols * dotPitch + (i < value.length - 1 ? charGap : 0);
-  }
-
-  const totalUnitsW = Math.max(1, cursorX);
-  const totalUnitsH = 12 * dotPitch;
-
-  // Scale to fit both targetHeight and maxWidth
-  const scaleByH = targetHeight / totalUnitsH;
-  const scaleByW = maxWidth / totalUnitsW;
-  const scale = Math.min(scaleByH, scaleByW);
-
-  const pixelW = Math.max(16, totalUnitsW * scale);
-  const pixelH = Math.max(18, totalUnitsH * scale);
-
-  const shadowOffsetX = show3DShadow ? 5.5 : 0;
-  const shadowOffsetY = show3DShadow ? 7 : 0;
-
   return (
     <div
-      className={`flex items-center justify-center select-none ${className}`}
-      style={{ minHeight: baseHeight }}
+      className={`relative flex items-center justify-center select-none w-full ${className}`}
+      style={{ height: containerH }}
     >
-      <motion.svg
-        width={pixelW}
-        height={pixelH}
-        viewBox={`-2 -2 ${totalUnitsW + 10} ${totalUnitsH + 12}`}
-        className="overflow-visible"
-        initial={liteEffectsMode ? false : { scale: 0.97 }}
-        animate={{ scale: 1 }}
-        transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
+      {/* Outgoing upward clear swoosh ghost */}
+      {swooshGhost && (
+        <div
+          key={`ghost-${swooshGhost.key}`}
+          className="pointer-events-none absolute inset-0 flex items-center justify-center anim-clear-swoosh"
+          aria-hidden="true"
+        >
+          <span
+            className="font-bold leading-none tabular-nums"
+            style={{
+              fontFamily: swooshGhost.legacyFont ? 'var(--font-legacy), sans-serif' : 'var(--font-display), sans-serif',
+              fontSize: `${Math.min(72, Math.round(baseHeight * 0.8))}px`,
+              color: skin.ink,
+              opacity: 0.55,
+            }}
+          >
+            {swooshGhost.text}
+          </span>
+        </div>
+      )}
+
+      <svg
+        width={maxWidth}
+        height={containerH}
+        viewBox={`0 0 ${maxWidth} ${containerH}`}
+        className="overflow-visible max-w-full"
         aria-label={value}
         role="img"
       >
-        {/* 3D stepped shadow layer when Lite Effects Mode is OFF */}
-        {show3DShadow && (
-          <g fill={skin.shadowDot}>
-            {glyphsLayout.map((g, gi) =>
-              g.rows.map((row, ry) =>
-                Array.from(row).map((cell, cx) =>
-                  cell === '#' ? (
-                    <circle
-                      key={`s-${gi}-${ry}-${cx}`}
-                      cx={g.x + cx * dotPitch + dotPitch / 2 + shadowOffsetX}
-                      cy={ry * dotPitch + dotPitch / 2 + shadowOffsetY}
-                      r={dotRadius}
-                    />
-                  ) : null,
-                ),
-              ),
-            )}
-          </g>
-        )}
+        <defs>
+          <pattern
+            id={patternId}
+            width={patStep}
+            height={patStep}
+            patternUnits="userSpaceOnUse"
+          >
+            <rect width={patStep} height={patStep} fill={fillColor} />
+            <circle
+              cx={patStep / 2}
+              cy={patStep / 2}
+              r={patRadius}
+              fill={skin.canvasBg}
+              opacity={isMuted ? 0.78 : 0.92}
+            />
+          </pattern>
+        </defs>
 
-        {/* Foreground crisp dot-matrix dots */}
-        <g fill={fillColor}>
-          {glyphsLayout.map((g, gi) =>
-            g.rows.map((row, ry) =>
-              Array.from(row).map((cell, cx) =>
-                cell === '#' ? (
-                  <circle
-                    key={`f-${gi}-${ry}-${cx}`}
-                    cx={g.x + cx * dotPitch + dotPitch / 2}
-                    cy={ry * dotPitch + dotPitch / 2}
-                    r={dotRadius}
-                  />
-                ) : null,
-              ),
-            ),
-          )}
+        {/* Smooth GPU-composited centering + auto-scale transform */}
+        <g
+          style={{
+            transform: `translate3d(${centeredX}px, ${centeredY}px, 0) scale(${scale})`,
+            transformOrigin: '0 0',
+            transition: liteEffectsMode
+              ? 'transform 70ms linear'
+              : 'transform 115ms cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
+        >
+          {/* Result impact / replace wrapper */}
+          <g
+            key={impactKey}
+            className={impactClass}
+            style={{
+              transformOrigin: `${totalWidth / 2}px ${baselineY - glyphVisualH / 2}px`,
+            }}
+          >
+            {slots.map((slot) => (
+              <g
+                key={`${legacyFont ? 'L' : 'C'}-${slot.stableKey}`}
+                style={{
+                  transform: `translate3d(${slot.cx}px, 0, 0)`,
+                  transition: liteEffectsMode
+                    ? 'transform 70ms linear'
+                    : 'transform 115ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+              >
+                <g
+                  className={liteEffectsMode || isMuted ? undefined : 'anim-digit-pop'}
+                  style={{
+                    transformOrigin: `0px ${baselineY - glyphVisualH / 2}px`,
+                  }}
+                >
+                  {show3DShadow && (
+                    <text
+                      x={shadowDx}
+                      y={baselineY + shadowDy}
+                      textAnchor="middle"
+                      fontFamily={fontFamily}
+                      fontWeight={700}
+                      fontSize={svgFontSize}
+                      fill={skin.shadowDot}
+                    >
+                      {slot.ch}
+                    </text>
+                  )}
+
+                  <text
+                    x={0}
+                    y={baselineY}
+                    textAnchor="middle"
+                    fontFamily={fontFamily}
+                    fontWeight={700}
+                    fontSize={svgFontSize}
+                    fill={skin.isBlueprint ? 'transparent' : `url(#${patternId})`}
+                    stroke={
+                      skin.isBlueprint
+                        ? colorOverride ?? (isMuted ? 'rgba(255,255,255,0.4)' : '#FFFFFF')
+                        : fillColor
+                    }
+                    strokeWidth={skin.isBlueprint ? 2.4 : legacyFont ? 2.2 : 1.9}
+                    paintOrder="stroke fill"
+                  >
+                    {slot.ch}
+                  </text>
+                </g>
+              </g>
+            ))}
+          </g>
         </g>
-      </motion.svg>
+      </svg>
     </div>
   );
-};
+});
+
+DotMatrixDisplay.displayName = 'DotMatrixDisplay';

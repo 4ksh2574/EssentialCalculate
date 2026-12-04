@@ -11,6 +11,7 @@ import {
   inputPercent,
   inputScientific,
   inputToggleSign,
+  selectExpressionToken,
 } from './calculator';
 
 function typeDigits(state = INITIAL_CALC_STATE, str: string) {
@@ -96,6 +97,39 @@ test('factorial, power, toggle sign, and backspace', () => {
   assert.equal(neg.currentInput, '-42');
   neg = inputBackspace(neg);
   assert.equal(neg.currentInput, '-4');
+});
+
+test('mid-expression negation 64324 + -32 = 64292', () => {
+  let s = typeDigits(INITIAL_CALC_STATE, '64324');
+  s = inputOperator(s, '+');
+  s = typeDigits(s, '32');
+  s = inputToggleSign(s);
+  const parts = getDisplayParts(s, 'DEG', true);
+  assert.equal(parts.mainValue, '-32');
+  assert.equal(parts.previewResult, '64292');
+  const { nextState } = evaluateEquals(s, 'DEG');
+  assert.equal(nextState.evaluatedResult, '64292');
+});
+
+test('tap any number above to edit operand inline and re-evaluate', () => {
+  let s = typeDigits(INITIAL_CALC_STATE, '653');
+  s = inputOperator(s, '+');
+  s = typeDigits(s, '645');
+  const { nextState: done } = evaluateEquals(s, 'DEG');
+  assert.equal(done.evaluatedResult, '1298');
+
+  // Tap first operand (index 0: '653')
+  let editing = selectExpressionToken(done, 0);
+  assert.equal(editing.editingTokenIndex, 0);
+  editing = typeDigits(editing, '700');
+
+  const live = getDisplayParts(editing, 'DEG', true);
+  assert.equal(live.mainValue, '700');
+  assert.equal(live.previewResult, '1345');
+
+  const { nextState: updated, historyEntry } = evaluateEquals(editing, 'DEG');
+  assert.equal(updated.evaluatedResult, '1345');
+  assert.deepEqual(historyEntry, { expression: '700 + 645', result: '1345' });
 });
 
 test('division by zero produces Error state', () => {

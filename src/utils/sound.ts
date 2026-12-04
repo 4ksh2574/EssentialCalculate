@@ -1,6 +1,7 @@
 import { SoundProfile } from '../types/calculator';
 
 let audioCtx: AudioContext | null = null;
+let typewriterBuffer: AudioBuffer | null = null;
 let noteIndex = 0;
 
 // Pentatonic / upbeat melodic scale for POP profile ("Bubbly pops that play a melody as you type")
@@ -20,6 +21,20 @@ function getAudioContext(): AudioContext | null {
   return audioCtx;
 }
 
+function getTypewriterBuffer(ctx: AudioContext): AudioBuffer {
+  if (typewriterBuffer && typewriterBuffer.sampleRate === ctx.sampleRate) {
+    return typewriterBuffer;
+  }
+  const bufferSize = Math.floor(ctx.sampleRate * 0.025);
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.18));
+  }
+  typewriterBuffer = buffer;
+  return buffer;
+}
+
 export type SoundKind = 'digit' | 'operator' | 'equals' | 'clear' | 'toggle';
 
 export function playCalcSound(
@@ -36,15 +51,9 @@ export function playCalcSound(
   const now = ctx.currentTime;
 
   if (profile === 'typewriter') {
-    // Crisp mechanical keystroke: short noise click + subtle resonant thock
-    const bufferSize = Math.floor(ctx.sampleRate * 0.025);
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.18));
-    }
+    // Crisp mechanical keystroke: short cached noise click + subtle resonant thock
     const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
+    noise.buffer = getTypewriterBuffer(ctx);
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';

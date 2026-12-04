@@ -1,8 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { History, SlidersHorizontal, X, ArrowLeftRight } from 'lucide-react';
 import {
-  AngleUnit,
   SettingsState,
   SkinTheme,
   TipsState,
@@ -17,6 +16,9 @@ interface CalculatorViewProps {
   tips: TipsState;
   showLaunchIntro: boolean;
   sciOpen: boolean;
+  evaluateTick: number;
+  clearTick: number;
+  replaceTick: number;
   onToggleSci: () => void;
   onOpenHistory: () => void;
   onOpenConverter: () => void;
@@ -30,11 +32,48 @@ interface CalculatorViewProps {
   onClear: () => void;
   onEquals: () => void;
   onScientific: (key: string) => void;
+  onSelectExpressionToken: (tokenIndex: number) => void;
   onPasteNumber: () => void;
   onCopyAnswer: (val: string) => void;
   onDismissPasteTip: () => void;
   onDismissCopyTip: () => void;
+  onDismissEditTip: () => void;
 }
+
+interface BurstEvent {
+  id: number;
+  kind: 'equals' | 'clear';
+}
+
+const BURST_RAYS_EQUALS = [
+  { angle: -158, rStart: 56, length: 26, width: 1.9 },
+  { angle: -124, rStart: 62, length: 20, width: 1.7 },
+  { angle: -92, rStart: 54, length: 24, width: 1.9 },
+  { angle: -56, rStart: 64, length: 22, width: 1.7 },
+  { angle: -24, rStart: 60, length: 28, width: 1.9 },
+  { angle: 12, rStart: 62, length: 24, width: 1.8 },
+  { angle: 44, rStart: 58, length: 27, width: 1.9 },
+  { angle: 78, rStart: 54, length: 22, width: 1.7 },
+  { angle: 108, rStart: 56, length: 26, width: 1.9 },
+  { angle: 142, rStart: 62, length: 24, width: 1.8 },
+  { angle: 174, rStart: 58, length: 21, width: 1.7 },
+];
+
+const BURST_RAYS_CLEAR = [
+  { angle: -168, rStart: 40, length: 44, width: 2.0 },
+  { angle: -140, rStart: 46, length: 36, width: 1.8 },
+  { angle: -112, rStart: 42, length: 46, width: 2.0 },
+  { angle: -82, rStart: 44, length: 38, width: 1.8 },
+  { angle: -50, rStart: 40, length: 48, width: 2.0 },
+  { angle: -22, rStart: 46, length: 40, width: 1.8 },
+  { angle: 8, rStart: 42, length: 46, width: 2.0 },
+  { angle: 34, rStart: 44, length: 40, width: 1.8 },
+  { angle: 64, rStart: 40, length: 48, width: 2.0 },
+  { angle: 92, rStart: 42, length: 42, width: 1.8 },
+  { angle: 122, rStart: 46, length: 46, width: 2.0 },
+  { angle: 150, rStart: 40, length: 38, width: 1.8 },
+  { angle: 178, rStart: 44, length: 42, width: 1.8 },
+];
 
 export const CalculatorView: React.FC<CalculatorViewProps> = ({
   calcState,
@@ -43,6 +82,9 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   tips,
   showLaunchIntro,
   sciOpen,
+  evaluateTick,
+  clearTick,
+  replaceTick,
   onToggleSci,
   onOpenHistory,
   onOpenConverter,
@@ -56,37 +98,76 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   onClear,
   onEquals,
   onScientific,
+  onSelectExpressionToken,
   onPasteNumber,
   onCopyAnswer,
   onDismissPasteTip,
   onDismissCopyTip,
+  onDismissEditTip,
 }) => {
   const [sciSecond, setSciSecond] = useState(false);
-  const [pressedKey, setPressedKey] = useState<string | null>(null);
+  const [pressedSciKey, setPressedSciKey] = useState<string | null>(null);
   const [clearPulse, setClearPulse] = useState(false);
+  const [burstEvent, setBurstEvent] = useState<BurstEvent | null>(null);
 
   const pasteTimerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const burstTimerRef = useRef<number | null>(null);
+  const burstCounterRef = useRef(0);
+  const prevEvalTickRef = useRef(evaluateTick);
+  const prevClearTickRef = useRef(clearTick);
 
   const display = getDisplayParts(calcState, settings.angleUnit, settings.livePreviewOnTop);
   const formattedMain =
     display.mainValue === 'Error' ? 'Error' : formatNumberString(display.mainValue);
 
-  const handleKeyPress = (id: string, action: () => void) => {
-    setPressedKey(id);
-    window.setTimeout(() => setPressedKey((prev) => (prev === id ? null : prev)), 130);
+  const triggerBurst = (kind: 'equals' | 'clear') => {
+    if (settings.liteEffectsMode) return;
+    burstCounterRef.current += 1;
+    setBurstEvent({ id: burstCounterRef.current, kind });
+    if (kind === 'clear') {
+      setClearPulse(true);
+      window.setTimeout(() => setClearPulse(false), 320);
+    }
+    if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
+    burstTimerRef.current = window.setTimeout(() => {
+      setBurstEvent(null);
+      burstTimerRef.current = null;
+    }, 390);
+  };
+
+  useEffect(() => {
+    if (evaluateTick !== prevEvalTickRef.current) {
+      prevEvalTickRef.current = evaluateTick;
+      if (evaluateTick > 0) {
+        triggerBurst('equals');
+      }
+    }
+  }, [evaluateTick]);
+
+  useEffect(() => {
+    if (clearTick !== prevClearTickRef.current) {
+      prevClearTickRef.current = clearTick;
+      if (clearTick > 0) {
+        triggerBurst('clear');
+      }
+    }
+  }, [clearTick]);
+
+  useEffect(() => {
+    return () => {
+      if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
+      if (pasteTimerRef.current) window.clearTimeout(pasteTimerRef.current);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const handleKeyPress = (_id: string, action: () => void) => {
     action();
   };
 
-  const handleClearAction = () => {
-    if (!settings.liteEffectsMode) {
-      setClearPulse(true);
-      window.setTimeout(() => setClearPulse(false), 260);
-    }
-    handleKeyPress('C', onClear);
-  };
-
   const startPasteHold = () => {
+    if (display.expressionTokens.length > 0) return;
     if (pasteTimerRef.current) window.clearTimeout(pasteTimerRef.current);
     pasteTimerRef.current = window.setTimeout(() => {
       onPasteNumber();
@@ -119,7 +200,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
 
   const mainKeys = [
     [
-      { id: 'C', label: 'C', kind: 'fn', onClick: handleClearAction },
+      { id: 'C', label: 'C', kind: 'fn', onClick: () => handleKeyPress('C', onClear) },
       { id: '%', label: '%', kind: 'fn', onClick: () => handleKeyPress('%', onPercent) },
       { id: 'BS', label: 'BS', kind: 'fn', onClick: () => handleKeyPress('BS', onBackspace) },
       { id: '÷', label: '÷', kind: 'op', onClick: () => handleKeyPress('÷', () => onOperator('÷')) },
@@ -150,8 +231,23 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
     ],
   ];
 
-  const showPasteTip = !tips.pasteTipDismissed && display.expressionTokens.length === 0 && display.isMutedZero && !sciOpen;
+  const showPasteTip =
+    !tips.pasteTipDismissed &&
+    display.expressionTokens.length === 0 &&
+    display.isMutedZero &&
+    !sciOpen &&
+    !showLaunchIntro;
+
+  const showEditOperandTip =
+    !tips.editOperandTipDismissed &&
+    calcState.justEvaluated &&
+    calcState.committedTokens.length > 1 &&
+    display.hasEditableExpression &&
+    !display.isMutedZero &&
+    display.mainValue !== 'Error';
+
   const showCopyTip =
+    !showEditOperandTip &&
     !tips.copyTipDismissed &&
     calcState.justEvaluated &&
     !display.isMutedZero &&
@@ -177,35 +273,49 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
             <History className="w-[21px] h-[21px]" strokeWidth={1.9} />
           </button>
 
-          {settings.scientificAndConverter && (
-            <button
-              type="button"
-              onClick={onToggleSci}
-              aria-label="Scientific mode"
-              aria-expanded={sciOpen}
-              className="w-9 h-9 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer font-bold text-[18px]"
-              style={{
-                backgroundColor: sciOpen ? skin.accent : 'transparent',
-                color: sciOpen ? skin.accentText : skin.inkMuted,
-              }}
-            >
-              Σ
-            </button>
-          )}
+          <AnimatePresence>
+            {settings.scientificAndConverter && (
+              <motion.button
+                key="sci-toggle"
+                type="button"
+                initial={{ opacity: 0, scale: 0.45 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.45 }}
+                transition={{ duration: settings.liteEffectsMode ? 0.1 : 0.2, ease: [0.16, 1, 0.3, 1] }}
+                onClick={onToggleSci}
+                aria-label="Scientific mode"
+                aria-expanded={sciOpen}
+                className="w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-200 active:scale-90 cursor-pointer font-bold text-[18px]"
+                style={{
+                  backgroundColor: sciOpen ? skin.accent : 'transparent',
+                  color: sciOpen ? skin.accentText : skin.inkMuted,
+                }}
+              >
+                Σ
+              </motion.button>
+            )}
+          </AnimatePresence>
         </div>
 
         <div className="flex items-center gap-1">
-          {settings.scientificAndConverter && (
-            <button
-              type="button"
-              onClick={onOpenConverter}
-              aria-label="Unit converter"
-              className="w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
-              style={{ color: skin.inkMuted }}
-            >
-              <RulerIcon className="w-[22px] h-[22px]" />
-            </button>
-          )}
+          <AnimatePresence>
+            {settings.scientificAndConverter && (
+              <motion.button
+                key="converter-toggle"
+                type="button"
+                initial={{ opacity: 0, scale: 0.45 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.45 }}
+                transition={{ duration: settings.liteEffectsMode ? 0.1 : 0.2, ease: [0.16, 1, 0.3, 1] }}
+                onClick={onOpenConverter}
+                aria-label="Unit converter"
+                className="w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
+                style={{ color: skin.inkMuted }}
+              >
+                <RulerIcon className="w-[22px] h-[22px]" />
+              </motion.button>
+            )}
+          </AnimatePresence>
 
           <button
             type="button"
@@ -221,16 +331,42 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
 
       {/* Display Area */}
       <div className="relative flex-1 flex flex-col items-center justify-center px-5 min-h-[175px]">
-        {/* Radial subtle spotlight glow during clear or initial launch */}
+        {/* Radial subtle spotlight glow during clear or steady state */}
         <div
           className="pointer-events-none absolute inset-0 transition-opacity duration-300"
           style={{
-            opacity: clearPulse ? 0.55 : 0.18,
+            opacity: clearPulse ? 0.65 : 0.18,
             background: `radial-gradient(circle at 50% 48%, ${
-              skin.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.72)'
+              skin.isDark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.78)'
             } 0%, transparent 65%)`,
           }}
         />
+
+        {/* Expanding Clear Wave Ring when Lite Effects Mode is OFF */}
+        <AnimatePresence>
+          {clearPulse && !settings.liteEffectsMode && (
+            <motion.div
+              key={`wave-${clearTick}`}
+              initial={{ scale: 0.35, opacity: 0.45 }}
+              animate={{ scale: 1.55, opacity: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+              className="pointer-events-none absolute w-48 h-48 rounded-full border-2 z-10"
+              style={{ borderColor: skin.accent }}
+            />
+          )}
+        </AnimatePresence>
+
+        {/* Accent Starburst Rays on '=' or 'C' when Lite Effects Mode is OFF */}
+        <AnimatePresence>
+          {burstEvent && (
+            <StarburstOverlay
+              key={burstEvent.id}
+              kind={burstEvent.kind}
+              color={skin.accent}
+            />
+          )}
+        </AnimatePresence>
 
         {/* DEG / RAD Pill Toggle when Scientific Mode is Open */}
         <AnimatePresence>
@@ -255,7 +391,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
           )}
         </AnimatePresence>
 
-        {/* Top Expression Line (Hold or click to paste) */}
+        {/* Top Expression Line (Interactive animated tokens + Live Preview + Paste) */}
         <div
           onPointerDown={startPasteHold}
           onPointerUp={cancelPasteHold}
@@ -264,20 +400,52 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
             e.preventDefault();
             onPasteNumber();
           }}
-          className="relative z-30 w-full flex flex-col items-center justify-center min-h-[34px] mb-2 px-2"
+          className="relative z-30 w-full flex flex-col items-center justify-center min-h-[36px] mb-2 px-2"
         >
           {display.expressionTokens.length > 0 ? (
-            <div className="flex items-center justify-center flex-wrap gap-x-1.5 text-[20px] font-semibold tracking-tight tabular-nums leading-snug">
-              {display.expressionTokens.map((tok, idx) => (
-                <span
-                  key={`${tok.text}-${idx}`}
-                  style={{ color: tok.isAccent ? skin.accent : skin.ink }}
-                >
-                  {tok.text}
-                </span>
-              ))}
+            <div
+              className="flex items-center justify-center flex-wrap gap-x-1.5 text-[22px] font-semibold tracking-tight tabular-nums leading-snug"
+              data-testid="top-expression-line"
+            >
+              {display.expressionTokens.map((tok, idx) =>
+                tok.isEditableNumber && tok.tokenIndex !== null ? (
+                  <button
+                    key={`expr-${idx}-${tok.tokenIndex}`}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectExpressionToken(tok.tokenIndex!);
+                      onDismissEditTip();
+                    }}
+                    aria-label={`Edit number ${tok.text}`}
+                    className={`px-1.5 py-0.5 -mx-0.5 rounded-md transition-colors cursor-pointer active:scale-95 ${
+                      settings.liteEffectsMode ? '' : 'anim-expr-in'
+                    }`}
+                    style={{
+                      color: tok.isEditing ? skin.accent : skin.ink,
+                      backgroundColor: tok.isEditing ? skin.accentSoft : 'transparent',
+                      borderBottom: tok.isEditing ? `2px solid ${skin.accent}` : '2px solid transparent',
+                    }}
+                  >
+                    {tok.text}
+                  </button>
+                ) : (
+                  <span
+                    key={`expr-${idx}-${tok.text}`}
+                    className={settings.liteEffectsMode ? '' : 'anim-expr-in'}
+                    style={{ color: tok.isAccent ? skin.accent : skin.ink }}
+                  >
+                    {tok.text}
+                  </span>
+                ),
+              )}
               {display.previewResult !== null && (
-                <span className="flex items-center gap-1.5">
+                <span
+                  className={`flex items-center gap-1.5 ${
+                    settings.liteEffectsMode ? '' : 'anim-expr-in'
+                  }`}
+                  data-testid="top-live-preview"
+                >
                   <span style={{ color: skin.accent }}>=</span>
                   <span style={{ color: skin.inkMuted }}>
                     {formatNumberString(display.previewResult)}
@@ -306,7 +474,6 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                 className="relative mt-1.5 mb-2 z-30 flex items-center gap-2 px-3.5 py-2 rounded-full text-[12px] font-medium shadow-lg whitespace-nowrap"
                 style={{ backgroundColor: skin.toastBg, color: skin.toastText }}
               >
-                {/* Upward triangle caret */}
                 <span
                   className="pointer-events-none absolute -top-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rotate-45"
                   style={{ backgroundColor: skin.toastBg }}
@@ -332,9 +499,40 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
               </motion.div>
             )}
           </AnimatePresence>
+
+          {/* Contextual Tip: Tap any number above to change it */}
+          <AnimatePresence>
+            {showEditOperandTip && (
+              <motion.div
+                initial={{ opacity: 0, y: -6, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.94 }}
+                transition={{ duration: 0.18 }}
+                className="relative mt-2 mb-1 z-30 flex items-center gap-2 px-3.5 py-2 rounded-full text-[12px] font-medium shadow-lg whitespace-nowrap"
+                style={{ backgroundColor: skin.toastBg, color: skin.toastText }}
+              >
+                <span
+                  className="pointer-events-none absolute -top-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rotate-45"
+                  style={{ backgroundColor: skin.toastBg }}
+                />
+                <span className="relative z-10">Tap any number above to change it</span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDismissEditTip();
+                  }}
+                  aria-label="Dismiss edit number tip"
+                  className="relative z-10 w-5 h-5 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
-        {/* Main Dot-Matrix / Geometric Number Display */}
+        {/* Main Dot-Matrix / Condensed Halftone Display */}
         <div
           onPointerDown={startCopyHold}
           onPointerUp={cancelCopyHold}
@@ -354,8 +552,12 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
             legacyFont={settings.legacyFont}
             liteEffectsMode={settings.liteEffectsMode}
             isMuted={display.isMutedZero}
-            baseHeight={sciOpen ? 92 : 114}
-            maxWidth={340}
+            baseHeight={sciOpen ? 90 : 108}
+            maxWidth={316}
+            evaluateTick={evaluateTick}
+            clearTick={clearTick}
+            replaceTick={replaceTick}
+            isEvaluated={calcState.justEvaluated}
           />
 
           {/* Contextual Tip: Hold answer to copy */}
@@ -396,33 +598,26 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
           </AnimatePresence>
         </div>
 
-        {/* Launch Intro Watermark (fades out cleanly after launch) */}
+        {/* Launch Intro Emblem Animation */}
         <AnimatePresence>
           {showLaunchIntro && (
             <motion.div
-              initial={{ opacity: 0.9, scale: 0.92 }}
-              animate={{ opacity: 0, scale: 1.05 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
-              className="pointer-events-none absolute inset-x-0 bottom-2 flex flex-col items-center justify-center gap-1.5 z-0"
+              initial={{ opacity: 0, scale: 0.82 }}
+              animate={{ opacity: [0, 1, 1, 0], scale: [0.82, 1.04, 1, 1.1] }}
+              exit={{ opacity: 0, scale: 1.08 }}
+              transition={{ duration: 0.9, times: [0, 0.28, 0.72, 1], ease: [0.16, 1, 0.3, 1] }}
+              className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5 z-40"
+              style={{ backgroundColor: skin.canvasBg }}
             >
-              <div className="grid grid-cols-2 gap-1 opacity-30">
-                {['+', '−', '×', '÷'].map((sym) => (
-                  <div
-                    key={sym}
-                    className="w-5 h-5 rounded-[4px] flex items-center justify-center text-[11px] font-bold"
-                    style={{
-                      backgroundColor: skin.cardAltBg,
-                      color: skin.inkMuted,
-                    }}
-                  >
-                    {sym}
-                  </div>
-                ))}
+              <div className="grid grid-cols-2 gap-1.5 p-2 rounded-2xl shadow-lg" style={{ backgroundColor: '#181818' }}>
+                <span className="w-5 h-5 rounded-md bg-[#FFB300] text-[#181818] flex items-center justify-center text-[14px] font-black leading-none">+</span>
+                <span className="w-5 h-5 rounded-md bg-[#FFB300] text-[#181818] flex items-center justify-center text-[14px] font-black leading-none">−</span>
+                <span className="w-5 h-5 rounded-md bg-[#FFB300] text-[#181818] flex items-center justify-center text-[14px] font-black leading-none">×</span>
+                <span className="w-5 h-5 rounded-md text-white flex items-center justify-center text-[14px] font-black leading-none" style={{ backgroundColor: skin.accent }}>÷</span>
               </div>
               <span
-                className="font-condensed text-[11px] font-bold tracking-[0.22em] opacity-30"
-                style={{ color: skin.inkMuted }}
+                className="font-condensed text-[14px] font-bold tracking-[0.26em] uppercase"
+                style={{ color: skin.ink }}
               >
                 ESSENTIAL CALC
               </span>
@@ -446,63 +641,78 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
               style={{ backgroundColor: skin.sciDrawerBg }}
             >
               {/* Row 1 */}
-              <button
-                type="button"
-                onClick={() => setSciSecond((v) => !v)}
-                aria-label="Toggle inverse scientific functions"
-                className="h-10 rounded-xl flex items-center justify-center text-[15px] font-semibold transition-transform active:scale-90 cursor-pointer"
-                style={{ color: sciSecond ? skin.accent : skin.inkMuted }}
-              >
-                <ArrowLeftRight className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onScientific('x^y')}
-                aria-label="Power x to the y"
-                className="h-10 rounded-xl flex items-center justify-center text-[15px] font-semibold transition-transform active:scale-90 cursor-pointer"
-                style={{ color: skin.ink }}
-              >
-                <span>x</span>
-                <sup className="text-[10px] font-bold ml-0.5" style={{ color: skin.accent }}>
-                  y
-                </sup>
-              </button>
-              <button
-                type="button"
-                onClick={() => onScientific('√')}
-                aria-label="Square root"
-                className="h-10 rounded-xl flex items-center justify-center text-[16px] font-semibold transition-transform active:scale-90 cursor-pointer"
-                style={{ color: skin.ink }}
-              >
-                √
-              </button>
-              <button
-                type="button"
-                onClick={() => onScientific('(')}
-                aria-label="Open parenthesis"
-                className="h-10 rounded-xl flex items-center justify-center text-[16px] font-semibold transition-transform active:scale-90 cursor-pointer"
-                style={{ color: skin.ink }}
-              >
-                (
-              </button>
-              <button
-                type="button"
-                onClick={() => onScientific(')')}
-                aria-label="Close parenthesis"
-                className="h-10 rounded-xl flex items-center justify-center text-[16px] font-semibold transition-transform active:scale-90 cursor-pointer"
-                style={{ color: skin.ink }}
-              >
-                )
-              </button>
-              <button
-                type="button"
-                onClick={() => onScientific('π')}
-                aria-label="Pi"
-                className="h-10 rounded-xl flex items-center justify-center text-[16px] font-semibold transition-transform active:scale-90 cursor-pointer"
-                style={{ color: skin.ink }}
-              >
-                π
-              </button>
+              {[
+                {
+                  id: '2nd',
+                  ariaLabel: 'Toggle inverse scientific functions',
+                  onClick: () => setSciSecond((v) => !v),
+                  content: <ArrowLeftRight className="w-4 h-4" />,
+                  color: sciSecond ? skin.accent : skin.inkMuted,
+                },
+                {
+                  id: 'x^y',
+                  ariaLabel: 'Power x to the y',
+                  onClick: () => onScientific('x^y'),
+                  content: (
+                    <>
+                      <span>x</span>
+                      <sup className="text-[10px] font-bold ml-0.5" style={{ color: skin.accent }}>
+                        y
+                      </sup>
+                    </>
+                  ),
+                  color: skin.ink,
+                },
+                {
+                  id: '√',
+                  ariaLabel: 'Square root',
+                  onClick: () => onScientific('√'),
+                  content: '√',
+                  color: skin.ink,
+                },
+                {
+                  id: '(',
+                  ariaLabel: 'Open parenthesis',
+                  onClick: () => onScientific('('),
+                  content: '(',
+                  color: skin.ink,
+                },
+                {
+                  id: ')',
+                  ariaLabel: 'Close parenthesis',
+                  onClick: () => onScientific(')'),
+                  content: ')',
+                  color: skin.ink,
+                },
+                {
+                  id: 'π',
+                  ariaLabel: 'Pi',
+                  onClick: () => onScientific('π'),
+                  content: 'π',
+                  color: skin.ink,
+                },
+              ].map((btn) => (
+                <button
+                  key={btn.id}
+                  type="button"
+                  onPointerDown={() => setPressedSciKey(btn.id)}
+                  onPointerUp={() => setPressedSciKey(null)}
+                  onPointerLeave={() => setPressedSciKey(null)}
+                  onClick={btn.onClick}
+                  aria-label={btn.ariaLabel}
+                  className="relative h-10 rounded-xl flex items-center justify-center text-[16px] font-semibold transition-transform active:scale-90 cursor-pointer"
+                  style={{ color: btn.color }}
+                >
+                  <span
+                    className="pointer-events-none absolute inset-1 rounded-xl transition-opacity duration-150"
+                    style={{
+                      backgroundColor: skin.keyPressBg,
+                      opacity: pressedSciKey === btn.id ? 1 : 0,
+                    }}
+                  />
+                  <span className="relative z-10 flex items-center">{btn.content}</span>
+                </button>
+              ))}
 
               {/* Row 2 */}
               {[
@@ -516,11 +726,21 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                 <button
                   key={item.key}
                   type="button"
+                  onPointerDown={() => setPressedSciKey(item.key)}
+                  onPointerUp={() => setPressedSciKey(null)}
+                  onPointerLeave={() => setPressedSciKey(null)}
                   onClick={() => onScientific(item.key)}
-                  className="h-10 rounded-xl flex items-center justify-center font-condensed text-[16px] font-semibold tracking-wide transition-transform active:scale-90 cursor-pointer"
+                  className="relative h-10 rounded-xl flex items-center justify-center font-condensed text-[16px] font-semibold tracking-wide transition-transform active:scale-90 cursor-pointer"
                   style={{ color: skin.ink }}
                 >
-                  {item.label}
+                  <span
+                    className="pointer-events-none absolute inset-1 rounded-xl transition-opacity duration-150"
+                    style={{
+                      backgroundColor: skin.keyPressBg,
+                      opacity: pressedSciKey === item.key ? 1 : 0,
+                    }}
+                  />
+                  <span className="relative z-10">{item.label}</span>
                 </button>
               ))}
             </div>
@@ -529,10 +749,14 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
       </AnimatePresence>
 
       {/* Main 4 x 5 Keypad */}
-      <div className="px-4 pb-5 pt-2 shrink-0">
+      <motion.div
+        initial={showLaunchIntro ? { opacity: 0, y: 18 } : false}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, delay: showLaunchIntro ? 0.25 : 0, ease: [0.16, 1, 0.3, 1] }}
+        className="px-4 pb-5 pt-2 shrink-0"
+      >
         <div className="grid grid-cols-4 gap-y-1.5">
           {mainKeys.flat().map((k) => {
-            const isPressed = pressedKey === k.id;
             const isOp = k.kind === 'op';
             return (
               <button
@@ -550,14 +774,13 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                           ? 'Equals'
                           : k.label
                 }
-                className="relative h-[58px] sm:h-[62px] flex items-center justify-center cursor-pointer active:scale-90 transition-transform duration-100"
+                className="group relative h-[58px] sm:h-[62px] flex items-center justify-center cursor-pointer active:scale-90 transition-transform duration-100"
               >
-                {/* Tactile circular key press feedback */}
+                {/* Tactile circular key press feedback via zero-render CSS active */}
                 <span
-                  className="pointer-events-none absolute w-[54px] h-[54px] rounded-full transition-opacity duration-150"
+                  className="pointer-events-none absolute w-[58px] h-[58px] rounded-full opacity-0 scale-75 group-active:opacity-100 group-active:scale-105 transition-all duration-150"
                   style={{
-                    backgroundColor: skin.keyPressBg,
-                    opacity: isPressed ? 1 : 0,
+                    backgroundColor: isOp ? skin.accentSoft : skin.keyPressBg,
                   }}
                 />
                 {k.id === 'BS' ? (
@@ -577,8 +800,55 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
             );
           })}
         </div>
-      </div>
+      </motion.div>
     </div>
+  );
+};
+
+const StarburstOverlay: React.FC<{ kind: 'equals' | 'clear'; color: string }> = ({
+  kind,
+  color,
+}) => {
+  const rays = kind === 'clear' ? BURST_RAYS_CLEAR : BURST_RAYS_EQUALS;
+  const travel = kind === 'clear' ? 96 : 56;
+
+  return (
+    <motion.svg
+      viewBox="-180 -180 360 360"
+      className="pointer-events-none absolute inset-0 w-full h-full z-20 overflow-visible"
+      initial={{ opacity: 1 }}
+      animate={{ opacity: [1, 0.92, 0] }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: kind === 'clear' ? 0.42 : 0.36, times: [0, 0.45, 1], ease: [0.16, 1, 0.3, 1] }}
+      aria-hidden="true"
+    >
+      {rays.map((ray, i) => {
+        const rad = (ray.angle * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        const x1Start = cos * ray.rStart;
+        const y1Start = sin * ray.rStart;
+        const x2Start = cos * (ray.rStart + ray.length);
+        const y2Start = sin * (ray.rStart + ray.length);
+
+        const x1End = cos * (ray.rStart + travel);
+        const y1End = sin * (ray.rStart + travel);
+        const x2End = cos * (ray.rStart + ray.length * 0.65 + travel);
+        const y2End = sin * (ray.rStart + ray.length * 0.65 + travel);
+
+        return (
+          <motion.line
+            key={i}
+            stroke={color}
+            strokeWidth={ray.width + 0.35}
+            strokeLinecap="round"
+            initial={{ x1: x1Start, y1: y1Start, x2: x2Start, y2: y2Start }}
+            animate={{ x1: x1End, y1: y1End, x2: x2End, y2: y2End }}
+            transition={{ duration: kind === 'clear' ? 0.4 : 0.34, ease: [0.16, 1, 0.3, 1] }}
+          />
+        );
+      })}
+    </motion.svg>
   );
 };
 

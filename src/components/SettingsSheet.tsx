@@ -159,14 +159,24 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                           />
                         </div>
 
-                        {active && (
-                          <span
-                            className="absolute bottom-0 right-0 w-5 h-5 rounded-full flex items-center justify-center shadow-md"
-                            style={{ backgroundColor: skin.accent, color: skin.accentText }}
-                          >
-                            <Check className="w-3 h-3" strokeWidth={3} />
-                          </span>
-                        )}
+                        <AnimatePresence>
+                          {active && (
+                            <motion.span
+                              initial={{ scale: 0.3, opacity: 0 }}
+                              animate={{ scale: 1, opacity: 1 }}
+                              exit={{ scale: 0.3, opacity: 0 }}
+                              transition={
+                                settings.liteEffectsMode
+                                  ? { duration: 0.1 }
+                                  : { type: 'spring', stiffness: 520, damping: 24 }
+                              }
+                              className="absolute bottom-0 right-0 w-5 h-5 rounded-full flex items-center justify-center shadow-md"
+                              style={{ backgroundColor: skin.accent, color: skin.accentText }}
+                            >
+                              <Check className="w-3 h-3" strokeWidth={3} />
+                            </motion.span>
+                          )}
+                        </AnimatePresence>
                       </div>
                       <span
                         className="font-condensed text-[11px] font-bold tracking-wider uppercase"
@@ -651,11 +661,10 @@ const ToggleRow: React.FC<ToggleRowProps> = ({
         backgroundColor: checked ? skin.accent : skin.toggleOffBg,
       }}
     >
-      <span
-        className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-200"
-        style={{
-          transform: checked ? 'translateX(20px)' : 'translateX(0px)',
-        }}
+      <motion.span
+        animate={{ x: checked ? 20 : 0 }}
+        transition={{ type: 'spring', stiffness: 540, damping: 30 }}
+        className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm"
       />
     </button>
   </div>

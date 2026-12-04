@@ -19,6 +19,7 @@ import {
   inputPercent,
   inputScientific,
   inputToggleSign,
+  selectExpressionToken,
 } from './logic/calculator';
 import { playCalcSound, SoundKind, triggerHaptic } from './utils/sound';
 import { CalculatorView } from './components/CalculatorView';
@@ -28,7 +29,8 @@ import { SettingsSheet } from './components/SettingsSheet';
 import { SkinStoreView } from './components/SkinStoreView';
 import { RateModal, WidgetsModal } from './components/WidgetsAndRateModals';
 
-const STORAGE_SETTINGS_KEY = 'essential_calc_settings_v1';
+const STORAGE_SETTINGS_KEY = 'essential_calc_settings_v2';
+const LEGACY_SETTINGS_KEY = 'essential_calc_settings_v1';
 const STORAGE_HISTORY_KEY = 'essential_calc_history_v1';
 const STORAGE_TIPS_KEY = 'essential_calc_tips_v1';
 
@@ -45,7 +47,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   soundProfile: 'pop',
   hapticFeedback: true,
   hapticIntensity: 100,
-  liteEffectsMode: true,
+  liteEffectsMode: false,
   angleUnit: 'DEG',
   unlockedItems: [],
 };
@@ -68,10 +70,18 @@ function loadJson<T>(key: string, fallback: T): T {
 }
 
 export default function App() {
-  const [settings, setSettings] = useState<SettingsState>(() => ({
-    ...DEFAULT_SETTINGS,
-    ...loadJson<Partial<SettingsState>>(STORAGE_SETTINGS_KEY, {}),
-  }));
+  const [settings, setSettings] = useState<SettingsState>(() => {
+    const v2 = loadJson<Partial<SettingsState> | null>(STORAGE_SETTINGS_KEY, null);
+    if (v2) {
+      return { ...DEFAULT_SETTINGS, ...v2 };
+    }
+    const v1 = loadJson<Partial<SettingsState>>(LEGACY_SETTINGS_KEY, {});
+    return {
+      ...DEFAULT_SETTINGS,
+      ...v1,
+      liteEffectsMode: false,
+    };
+  });
 
   const [history, setHistory] = useState<HistoryItem[]>(() => {
     try {
@@ -83,14 +93,17 @@ export default function App() {
     }
   });
 
-  const [tips, setTips] = useState<TipsState>(() =>
-    loadJson<TipsState>(STORAGE_TIPS_KEY, {
-      pasteTipDismissed: false,
-      copyTipDismissed: false,
-    }),
-  );
+  const [tips, setTips] = useState<TipsState>(() => ({
+    pasteTipDismissed: false,
+    copyTipDismissed: false,
+    editOperandTipDismissed: false,
+    ...loadJson<Partial<TipsState>>(STORAGE_TIPS_KEY, {}),
+  }));
 
   const [calcState, setCalcState] = useState<CalcState>(INITIAL_CALC_STATE);
+  const [evaluateTick, setEvaluateTick] = useState(0);
+  const [clearTick, setClearTick] = useState(0);
+  const [replaceTick, setReplaceTick] = useState(0);
   const [activeScreen, setActiveScreen] = useState<'calculator' | 'converter' | 'store'>('calculator');
   const [sciOpen, setSciOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -99,6 +112,9 @@ export default function App() {
   const [rateOpen, setRateOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [clipboardCache, setClipboardCache] = useState<string>('175');
+
+  const calcStateRef = useRef(calcState);
+  calcStateRef.current = calcState;
 
   const [showLaunchIntro, setShowLaunchIntro] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && window.location.search.includes('autostart=1')) {
@@ -175,7 +191,16 @@ export default function App() {
   const handleDigit = useCallback(
     (d: string) => {
       feedback('digit');
-      setCalcState((prev) => inputDigit(prev, d));
+      const prev = calcStateRef.current;
+      const isFreshEntry =
+        prev.justEvaluated ||
+        prev.error !== null ||
+        prev.editingFresh ||
+        prev.currentInput === '';
+      setCalcState(inputDigit(prev, d));
+      if (isFreshEntry) {
+        setReplaceTick((t) => t + 1);
+      }
     },
     [feedback],
   );
@@ -205,13 +230,25 @@ export default function App() {
 
   const handleClear = useCallback(() => {
     feedback('clear');
+    const prev = calcStateRef.current;
+    const hadContent =
+      prev.tokens.length > 0 ||
+      prev.currentInput !== '0' ||
+      prev.justEvaluated ||
+      prev.error !== null;
     setCalcState(INITIAL_CALC_STATE);
+    if (hadContent) {
+      setClearTick((t) => t + 1);
+    }
   }, [feedback]);
 
   const handleEquals = useCallback(() => {
     feedback('equals');
-    setCalcState((prev) => {
-      const { nextState, historyEntry } = evaluateEquals(prev, settings.angleUnit);
+    const prev = calcStateRef.current;
+    const { nextState, historyEntry } = evaluateEquals(prev, settings.angleUnit);
+    if (nextState !== prev) {
+      setCalcState(nextState);
+      setEvaluateTick((t) => t + 1);
       if (historyEntry) {
         setHistory((h) => [
           {
@@ -223,14 +260,22 @@ export default function App() {
           ...h,
         ]);
       }
-      return nextState;
-    });
+    }
   }, [feedback, settings.angleUnit]);
 
   const handleScientific = useCallback(
     (key: string) => {
       feedback('operator');
       setCalcState((prev) => inputScientific(prev, key));
+    },
+    [feedback],
+  );
+
+  const handleSelectExpressionToken = useCallback(
+    (tokenIndex: number) => {
+      feedback('toggle');
+      setCalcState((prev) => selectExpressionToken(prev, tokenIndex));
+      setReplaceTick((t) => t + 1);
     },
     [feedback],
   );
@@ -259,6 +304,7 @@ export default function App() {
       error: null,
       currentInput: numeric,
     }));
+    setReplaceTick((t) => t + 1);
     setTips((t) => ({ ...t, pasteTipDismissed: true }));
     showToast(`PASTED ${numeric}`);
   }, [clipboardCache, feedback, showToast]);
@@ -375,6 +421,9 @@ export default function App() {
             tips={tips}
             showLaunchIntro={showLaunchIntro}
             sciOpen={sciOpen}
+            evaluateTick={evaluateTick}
+            clearTick={clearTick}
+            replaceTick={replaceTick}
             onToggleSci={() => {
               feedback('toggle');
               setSciOpen((v) => !v);
@@ -406,10 +455,12 @@ export default function App() {
             onClear={handleClear}
             onEquals={handleEquals}
             onScientific={handleScientific}
+            onSelectExpressionToken={handleSelectExpressionToken}
             onPasteNumber={handlePasteNumber}
             onCopyAnswer={handleCopyAnswer}
             onDismissPasteTip={() => setTips((t) => ({ ...t, pasteTipDismissed: true }))}
             onDismissCopyTip={() => setTips((t) => ({ ...t, copyTipDismissed: true }))}
+            onDismissEditTip={() => setTips((t) => ({ ...t, editOperandTipDismissed: true }))}
           />
         </div>
 
@@ -516,6 +567,7 @@ export default function App() {
               ...INITIAL_CALC_STATE,
               currentInput: item.result,
             });
+            setReplaceTick((t) => t + 1);
             setHistoryOpen(false);
           }}
         />
@@ -555,7 +607,11 @@ export default function App() {
           }}
           onResetTips={() => {
             feedback('toggle');
-            setTips({ pasteTipDismissed: false, copyTipDismissed: false });
+            setTips({
+              pasteTipDismissed: false,
+              copyTipDismissed: false,
+              editOperandTipDismissed: false,
+            });
             showToast('TIPS RESET');
           }}
           onAddQuickTile={() => {

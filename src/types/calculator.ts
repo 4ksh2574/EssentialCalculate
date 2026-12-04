@@ -66,6 +66,7 @@ export interface SettingsState {
 export interface TipsState {
   pasteTipDismissed: boolean;
   copyTipDismissed: boolean;
+  editOperandTipDismissed: boolean;
 }
 
 export interface SkinTheme {
