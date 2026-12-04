@@ -529,21 +529,58 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                 >
                   HANDCRAFTED BY
                 </span>
-                {/* Cursive Signature SVG */}
+                {/* User Signature SVG */}
                 <svg
-                  width="110"
-                  height="32"
-                  viewBox="0 0 130 38"
+                  width="156"
+                  height="46"
+                  viewBox="0 0 168 56"
                   fill="none"
                   aria-label="Handcrafted signature"
                 >
+                  {/* Initial A diagonal + lower sweeping loop */}
                   <path
-                    d="M18 28C22 14 34 6 35 14C36 22 25 27 32 27C39 27 46 16 52 17C57 18 52 26 59 25C66 24 72 13 76 11C79 9 76 26 83 24C90 22 95 16 101 18C105 19 103 25 113 21"
+                    d="M17 41L33 21C35 24 35 28 34 31"
                     stroke={skin.ink}
-                    strokeWidth="2"
+                    strokeWidth="1.5"
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    opacity="0.82"
+                    opacity="0.86"
+                  />
+                  {/* Sweeping horizontal crossbar */}
+                  <path
+                    d="M10 29C22 28 32 25 36 29C44 28 53 27 63 27"
+                    stroke={skin.ink}
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    opacity="0.86"
+                  />
+                  {/* Lower oval loop under A */}
+                  <path
+                    d="M23 32C35 33 49 36 50 41C51 46 37 49 25 48C19 47 20 40 27 36C31 34 36 33 42 33"
+                    stroke={skin.ink}
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    opacity="0.86"
+                  />
+                  {/* Tall slanted stroke */}
+                  <path
+                    d="M46 42L62 16"
+                    stroke={skin.ink}
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    opacity="0.86"
+                  />
+                  {/* Cursive trailing letters + long horizontal tail */}
+                  <path
+                    d="M60 36C63 32 66 28 67 29C68 30 65 35 66 36C68 37 72 29 75 30C77 31 74 35 76 35C79 35 83 30 85 31C87 32 86 35 89 34C92 33 94 29 97 30C99 31 99 34 102 33C105 32 108 29 111 29C113 29 110 33 114 32C123 31 139 29 156 27"
+                    stroke={skin.ink}
+                    strokeWidth="1.45"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    opacity="0.86"
                   />
                 </svg>
                 <span
