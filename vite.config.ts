@@ -7,9 +7,11 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   const repo = process.env.GITHUB_REPOSITORY?.split('/')[1];
   const base =
-    process.env.GITHUB_ACTIONS && repo && !repo.endsWith('.github.io')
-      ? `/${repo}/`
-      : '/';
+    process.env.CAPACITOR_BUILD === 'true'
+      ? '/'
+      : process.env.GITHUB_ACTIONS && repo && !repo.endsWith('.github.io')
+        ? `/${repo}/`
+        : '/';
 
   return {
     base,
