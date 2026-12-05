@@ -6,6 +6,7 @@ import {
   Eye,
   Grid2x2,
   Lightbulb,
+  Maximize,
   PlayCircle,
   Sigma,
   Sparkles,
@@ -23,6 +24,7 @@ import {
   SkinTheme,
   SoundProfile,
 } from '../types/calculator';
+import { SOUND_DESCRIPTIONS, SOUND_PROFILE_LABELS } from '../utils/sound';
 
 interface SettingsSheetProps {
   open: boolean;
@@ -31,20 +33,28 @@ interface SettingsSheetProps {
   settings: SettingsState;
   onSelectSkin: (skinId: SkinId) => void;
   onOpenStore: () => void;
+  onOpenDunesday: () => void;
   onSelectAppIcon: (iconId: AppIconId) => void;
   onUpdateSettings: (patch: Partial<SettingsState>) => void;
-  onVolumePreview: (volume: number) => void;
+  onVolumePreview: (volume: number, profileOverride?: SoundProfile) => void;
   onResetTips: () => void;
   onAddQuickTile: () => void;
   onOpenWidgets: () => void;
   onOpenRate: () => void;
 }
 
-const SOUND_DESCRIPTIONS: Record<SoundProfile, string> = {
-  pop: 'Bubbly pops that play a melody as you type',
-  mellow: 'Soft, warm marimba tones',
-  typewriter: 'Crisp mechanical keystrokes',
-};
+const SOUND_PROFILES_LIST: SoundProfile[] = [
+  'pop',
+  'mellow',
+  'typewriter',
+  'reckoning',
+  'mirage',
+  'chrome',
+  'glass',
+  'wood',
+  'neon',
+  'mechanical',
+];
 
 export const SettingsSheet: React.FC<SettingsSheetProps> = ({
   open,
@@ -53,6 +63,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
   settings,
   onSelectSkin,
   onOpenStore,
+  onOpenDunesday,
   onSelectAppIcon,
   onUpdateSettings,
   onVolumePreview,
@@ -106,7 +117,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
             </button>
 
             {/* Scrollable Body */}
-            <div className="flex-1 overflow-y-auto px-5 pb-8 pt-2 no-scrollbar">
+            <div className="flex-1 overflow-y-auto px-5 pb-[max(32px,env(safe-area-inset-bottom))] pt-2 no-scrollbar">
               {/* SKINS HEADER */}
               <h2 className="font-condensed text-[20px] font-bold tracking-wide uppercase mb-3">
                 SKINS
@@ -192,7 +203,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
               {/* LIMITED EDITION DUNESDAY BANNER */}
               <button
                 type="button"
-                onClick={onOpenStore}
+                onClick={onOpenDunesday}
                 className="w-full rounded-2xl p-3.5 mb-2.5 flex items-center justify-between overflow-hidden relative cursor-pointer active:scale-[0.985] transition-transform text-left"
                 style={{
                   background: 'linear-gradient(125deg, #27130B 0%, #140B07 60%, #1B1712 100%)',
@@ -330,6 +341,14 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     onChange={(v) => onUpdateSettings({ launchAnimation: v })}
                     skin={skin}
                   />
+                  <ToggleRow
+                    icon={<Maximize className="w-4 h-4" />}
+                    title="FULLSCREEN MODE"
+                    subtitle="Hide status & system navigation bars"
+                    checked={settings.immersiveFullscreen}
+                    onChange={(v) => onUpdateSettings({ immersiveFullscreen: v })}
+                    skin={skin}
+                  />
                 </div>
               </div>
 
@@ -417,9 +436,9 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     </span>
                   </div>
 
-                  {/* Sound Profile Pills */}
-                  <div className="grid grid-cols-3 gap-2 mt-3 pl-1">
-                    {(['pop', 'mellow', 'typewriter'] as SoundProfile[]).map((prof) => {
+                  {/* Sound Profile Pills (Core + Dunesday + Materials) */}
+                  <div className="flex flex-wrap gap-1.5 mt-3 pl-1">
+                    {SOUND_PROFILES_LIST.map((prof) => {
                       const active = settings.soundProfile === prof;
                       return (
                         <button
@@ -427,22 +446,22 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                           type="button"
                           onClick={() => {
                             onUpdateSettings({ soundProfile: prof });
-                            onVolumePreview(settings.soundVolume);
+                            onVolumePreview(settings.soundVolume, prof);
                           }}
-                          className="py-2 px-2 rounded-xl font-condensed text-[12px] font-bold tracking-wider uppercase cursor-pointer transition-all active:scale-95"
+                          className="py-1.5 px-2.5 rounded-xl font-condensed text-[11px] font-bold tracking-wider uppercase cursor-pointer transition-all active:scale-95"
                           style={{
                             backgroundColor: active ? skin.sheetBg : 'transparent',
                             color: active ? skin.accent : skin.inkMuted,
                             border: `1.5px solid ${active ? skin.accent : skin.divider}`,
                           }}
                         >
-                          {prof.toUpperCase()}
+                          {SOUND_PROFILE_LABELS[prof]}
                         </button>
                       );
                     })}
                   </div>
                   <p className="text-[11px] mt-2 pl-1" style={{ color: skin.inkMuted }}>
-                    {SOUND_DESCRIPTIONS[settings.soundProfile]}
+                    {SOUND_DESCRIPTIONS[settings.soundProfile] || SOUND_DESCRIPTIONS.pop}
                   </p>
                 </div>
 

@@ -91,7 +91,7 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
   liteEffectsMode,
   isMuted = false,
   colorOverride,
-  baseHeight = 112,
+  baseHeight = 134,
   maxWidth = 340,
   className = '',
   evaluateTick = 0,
@@ -103,9 +103,14 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
   const patternId = `dot-pat-${rawUid}`;
 
   const fillColor = colorOverride ?? (isMuted ? skin.inkZero : skin.ink);
-  const show3DShadow = !liteEffectsMode && !isMuted && !skin.isBlueprint;
+  const useHalftone =
+    !skin.isBlueprint &&
+    skin.id !== 'charcoal' &&
+    skin.id !== 'reckoning' &&
+    skin.id !== 'mirage';
+  const show3DShadow = !liteEffectsMode && !skin.isBlueprint;
   const fontFamily = legacyFont ? 'var(--font-legacy), sans-serif' : 'var(--font-display), sans-serif';
-  const containerH = Math.round(baseHeight * 1.18);
+  const containerH = Math.round(baseHeight * 1.14);
 
   const isSymbolic = useMemo(
     () => value.length > 0 && Array.from(value).every((ch) => SYMBOL_CHARS.has(ch)),
@@ -139,18 +144,18 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
   const charCount = value.length;
   const targetHeight = useMemo(() => {
     if (legacyFont) {
-      if (charCount <= 4) return baseHeight;
-      if (charCount <= 6) return Math.round(baseHeight * 0.86);
-      if (charCount <= 9) return Math.round(baseHeight * 0.68);
-      if (charCount <= 12) return Math.round(baseHeight * 0.52);
-      if (charCount <= 16) return Math.round(baseHeight * 0.4);
-      return Math.round(baseHeight * 0.32);
+      if (charCount <= 4) return Math.round(baseHeight * 0.94);
+      if (charCount <= 6) return Math.round(baseHeight * 0.8);
+      if (charCount <= 9) return Math.round(baseHeight * 0.64);
+      if (charCount <= 12) return Math.round(baseHeight * 0.5);
+      if (charCount <= 16) return Math.round(baseHeight * 0.38);
+      return Math.round(baseHeight * 0.3);
     }
-    if (charCount <= 5) return Math.round(baseHeight * 1.12);
-    if (charCount <= 8) return Math.round(baseHeight * 0.96);
-    if (charCount <= 11) return Math.round(baseHeight * 0.78);
-    if (charCount <= 15) return Math.round(baseHeight * 0.58);
-    return Math.round(baseHeight * 0.45);
+    if (charCount <= 5) return Math.round(baseHeight * 1.04);
+    if (charCount <= 8) return Math.round(baseHeight * 0.88);
+    if (charCount <= 11) return Math.round(baseHeight * 0.72);
+    if (charCount <= 15) return Math.round(baseHeight * 0.55);
+    return Math.round(baseHeight * 0.42);
   }, [charCount, baseHeight, legacyFont]);
 
   // SVG internal coordinate system at fixed fontSize = 100
@@ -173,11 +178,11 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
   const centeredX = (maxWidth - totalWidth * scale) / 2;
   const centeredY = (containerH - 100 * scale) / 2;
 
-  // Halftone dot spacing tuned so ~6-7 dots span across a digit stroke cleanly
-  const patStep = legacyFont ? 4.8 : 4.5;
-  const patRadius = legacyFont ? 1.15 : 1.08;
-  const shadowDx = legacyFont ? 5.6 : 5.0;
-  const shadowDy = legacyFont ? 6.6 : 6.0;
+  // Fine crisp halftone dot grid matching the perforated Newsprint reference
+  const patStep = legacyFont ? 4.0 : 3.85;
+  const patRadius = legacyFont ? 0.92 : 0.88;
+  const shadowDx = isMuted ? 3.2 : legacyFont ? 4.6 : 4.2;
+  const shadowDy = isMuted ? 4.0 : legacyFont ? 5.6 : 5.0;
 
   // Trigger clean CSS answer impact on '=' and fresh pop on replace
   const showEvalImpact = !liteEffectsMode && isEvaluated && evaluateTick > 0 && !isMuted;
@@ -189,7 +194,7 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
       : '';
 
   if (!isSymbolic) {
-    const wordSize = Math.min(Math.round(targetHeight * 0.78), Math.floor(maxWidth / Math.max(1, charCount * 0.56)));
+    const wordSize = Math.min(Math.round(targetHeight * 0.76), Math.floor(maxWidth / Math.max(1, charCount * 0.56)));
     return (
       <div
         className={`flex items-center justify-center select-none overflow-hidden whitespace-nowrap ${className}`}
@@ -203,9 +208,9 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
             fontSize: `${wordSize}px`,
             color: skin.isBlueprint ? 'transparent' : fillColor,
             WebkitTextStroke: skin.isBlueprint
-              ? `2px ${colorOverride ?? (isMuted ? 'rgba(255,255,255,0.4)' : '#FFFFFF')}`
+              ? `1.8px ${colorOverride ?? (isMuted ? 'rgba(255,255,255,0.4)' : '#FFFFFF')}`
               : undefined,
-            textShadow: show3DShadow ? `4px 5px 0px ${skin.shadowDot}` : undefined,
+            textShadow: show3DShadow && !isMuted ? `3px 4px 0px ${skin.shadowDot}` : undefined,
           }}
         >
           {value}
@@ -213,6 +218,8 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
       </div>
     );
   }
+
+  const blueprintStroke = colorOverride ?? (isMuted ? 'rgba(255,255,255,0.44)' : '#FFFFFF');
 
   return (
     <div
@@ -230,7 +237,7 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
             className="font-bold leading-none tabular-nums"
             style={{
               fontFamily: swooshGhost.legacyFont ? 'var(--font-legacy), sans-serif' : 'var(--font-display), sans-serif',
-              fontSize: `${Math.min(72, Math.round(baseHeight * 0.8))}px`,
+              fontSize: `${Math.min(82, Math.round(baseHeight * 0.78))}px`,
               color: skin.ink,
               opacity: 0.55,
             }}
@@ -248,23 +255,25 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
         aria-label={value}
         role="img"
       >
-        <defs>
-          <pattern
-            id={patternId}
-            width={patStep}
-            height={patStep}
-            patternUnits="userSpaceOnUse"
-          >
-            <rect width={patStep} height={patStep} fill={fillColor} />
-            <circle
-              cx={patStep / 2}
-              cy={patStep / 2}
-              r={patRadius}
-              fill={skin.canvasBg}
-              opacity={isMuted ? 0.78 : 0.92}
-            />
-          </pattern>
-        </defs>
+        {useHalftone && (
+          <defs>
+            <pattern
+              id={patternId}
+              width={patStep}
+              height={patStep}
+              patternUnits="userSpaceOnUse"
+            >
+              <rect width={patStep} height={patStep} fill={fillColor} />
+              <circle
+                cx={patStep / 2}
+                cy={patStep / 2}
+                r={patRadius}
+                fill={skin.canvasBg}
+                opacity={isMuted ? 0.72 : 0.88}
+              />
+            </pattern>
+          </defs>
+        )}
 
         {/* Smooth GPU-composited centering + auto-scale transform */}
         <g
@@ -300,6 +309,24 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
                     transformOrigin: `0px ${baselineY - glyphVisualH / 2}px`,
                   }}
                 >
+                  {/* Blueprint Wireframe Shadow */}
+                  {skin.isBlueprint && !liteEffectsMode && (
+                    <text
+                      x={2.6}
+                      y={baselineY + 3.2}
+                      textAnchor="middle"
+                      fontFamily={fontFamily}
+                      fontWeight={700}
+                      fontSize={svgFontSize}
+                      fill="none"
+                      stroke="rgba(4, 15, 48, 0.35)"
+                      strokeWidth={1.6}
+                    >
+                      {slot.ch}
+                    </text>
+                  )}
+
+                  {/* Solid / Halftone Offset Cast Shadow */}
                   {show3DShadow && (
                     <text
                       x={shadowDx}
@@ -309,11 +336,13 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
                       fontWeight={700}
                       fontSize={svgFontSize}
                       fill={skin.shadowDot}
+                      opacity={isMuted ? 0.55 : 1}
                     >
                       {slot.ch}
                     </text>
                   )}
 
+                  {/* Foreground Numeral Glyph */}
                   <text
                     x={0}
                     y={baselineY}
@@ -321,14 +350,15 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
                     fontFamily={fontFamily}
                     fontWeight={700}
                     fontSize={svgFontSize}
-                    fill={skin.isBlueprint ? 'transparent' : `url(#${patternId})`}
-                    stroke={
+                    fill={
                       skin.isBlueprint
-                        ? colorOverride ?? (isMuted ? 'rgba(255,255,255,0.4)' : '#FFFFFF')
-                        : fillColor
+                        ? 'none'
+                        : useHalftone
+                          ? `url(#${patternId})`
+                          : fillColor
                     }
-                    strokeWidth={skin.isBlueprint ? 2.4 : legacyFont ? 2.2 : 1.9}
-                    paintOrder="stroke fill"
+                    stroke={skin.isBlueprint ? blueprintStroke : 'none'}
+                    strokeWidth={skin.isBlueprint ? (isMuted ? 1.45 : 1.7) : 0}
                   >
                     {slot.ch}
                   </text>

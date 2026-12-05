@@ -11,7 +11,17 @@ export type SkinId =
 
 export type MaterialId = 'default' | 'chrome' | 'glass' | 'wood' | 'neon' | 'mechanical';
 
-export type SoundProfile = 'pop' | 'mellow' | 'typewriter';
+export type SoundProfile =
+  | 'pop'
+  | 'mellow'
+  | 'typewriter'
+  | 'reckoning'
+  | 'mirage'
+  | 'chrome'
+  | 'glass'
+  | 'wood'
+  | 'neon'
+  | 'mechanical';
 
 export type AppIconId =
   | 'classic'
@@ -51,6 +61,7 @@ export interface SettingsState {
   appIcon: AppIconId;
   legacyFont: boolean;
   launchAnimation: boolean;
+  immersiveFullscreen: boolean;
   scientificAndConverter: boolean;
   livePreviewOnTop: boolean;
   soundEffects: boolean;

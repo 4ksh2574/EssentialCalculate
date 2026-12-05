@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { History, SlidersHorizontal, X, ArrowLeftRight } from 'lucide-react';
+import { Clock, SlidersHorizontal, X, ArrowLeftRight } from 'lucide-react';
 import {
   SettingsState,
   SkinTheme,
@@ -8,6 +8,13 @@ import {
 } from '../types/calculator';
 import { CalcState, formatNumberString, getDisplayParts } from '../logic/calculator';
 import { DotMatrixDisplay } from './DotMatrixDisplay';
+import {
+  MirageDunesOverlay,
+  MirageSandwormArt,
+  ReckoningClockOverlay,
+  ReckoningMaskArt,
+  ThemeLaunchSplash,
+} from './ReckoningAndMirageScenes';
 
 interface CalculatorViewProps {
   calcState: CalcState;
@@ -19,6 +26,10 @@ interface CalculatorViewProps {
   evaluateTick: number;
   clearTick: number;
   replaceTick: number;
+  previewSkinId?: 'reckoning' | 'mirage' | null;
+  onApplyPreview?: () => void;
+  onExitPreview?: () => void;
+  onSecretSceneReveal?: () => void;
   onToggleSci: () => void;
   onOpenHistory: () => void;
   onOpenConverter: () => void;
@@ -85,6 +96,10 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   evaluateTick,
   clearTick,
   replaceTick,
+  previewSkinId,
+  onApplyPreview,
+  onExitPreview,
+  onSecretSceneReveal,
   onToggleSci,
   onOpenHistory,
   onOpenConverter,
@@ -109,9 +124,12 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   const [pressedSciKey, setPressedSciKey] = useState<string | null>(null);
   const [clearPulse, setClearPulse] = useState(false);
   const [burstEvent, setBurstEvent] = useState<BurstEvent | null>(null);
+  const [secretActive, setSecretActive] = useState(false);
 
   const pasteTimerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const secretTimerRef = useRef<number | null>(null);
+  const heldSecretRef = useRef(false);
   const burstTimerRef = useRef<number | null>(null);
   const burstCounterRef = useRef(0);
   const prevEvalTickRef = useRef(evaluateTick);
@@ -155,12 +173,44 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   }, [clearTick]);
 
   useEffect(() => {
+    setSecretActive(false);
+  }, [skin.id]);
+
+  useEffect(() => {
     return () => {
       if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
       if (pasteTimerRef.current) window.clearTimeout(pasteTimerRef.current);
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      if (secretTimerRef.current) window.clearTimeout(secretTimerRef.current);
     };
   }, []);
+
+  const revealSecretScene = () => {
+    setSecretActive(true);
+    onSecretSceneReveal?.();
+  };
+
+  const startSecretHold = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    heldSecretRef.current = false;
+    if (secretTimerRef.current) window.clearTimeout(secretTimerRef.current);
+    secretTimerRef.current = window.setTimeout(() => {
+      heldSecretRef.current = true;
+      revealSecretScene();
+      secretTimerRef.current = null;
+    }, 240);
+  };
+
+  const endSecretHold = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    if (secretTimerRef.current) {
+      window.clearTimeout(secretTimerRef.current);
+      secretTimerRef.current = null;
+    }
+    if (heldSecretRef.current) {
+      setSecretActive(false);
+    }
+  };
 
   const handleKeyPress = (_id: string, action: () => void) => {
     action();
@@ -232,6 +282,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   ];
 
   const showPasteTip =
+    !previewSkinId &&
     !tips.pasteTipDismissed &&
     display.expressionTokens.length === 0 &&
     display.isMutedZero &&
@@ -253,91 +304,163 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
     !display.isMutedZero &&
     display.mainValue !== 'Error';
 
+  const isReckoning = skin.id === 'reckoning';
+  const isMirage = skin.id === 'mirage';
+
+  const radialBackdrop = isReckoning
+    ? 'radial-gradient(circle at 50% 40%, #143D25 0%, #091F12 58%, #040D07 100%)'
+    : isMirage
+      ? 'radial-gradient(circle at 50% 38%, #7E3014 0%, #4E1D0C 60%, #280D04 100%)'
+      : skin.id === 'charcoal'
+        ? 'radial-gradient(circle at 50% 36%, #232323 0%, #151515 58%, #0E0E0E 100%)'
+        : skin.id === 'newsprint'
+          ? 'radial-gradient(circle at 50% 36%, #FAF7EE 0%, #F4F0E6 65%, #ECE6D8 100%)'
+          : skin.isBlueprint
+            ? 'radial-gradient(circle at 50% 38%, rgba(255,255,255,0.06) 0%, transparent 56%, rgba(4,16,58,0.42) 100%)'
+            : undefined;
+
   return (
     <div
-      className={`relative flex flex-col h-full w-full select-none transition-colors duration-300 ${
+      className={`relative flex flex-col h-full w-full select-none transition-colors duration-300 overflow-hidden ${
         skin.isBlueprint ? 'bg-blueprint-grid' : ''
       }`}
-      style={{ backgroundColor: skin.canvasBg, color: skin.ink }}
+      style={{
+        backgroundColor: skin.canvasBg,
+        color: skin.ink,
+      }}
+      data-skin={skin.id}
+      data-material={settings.material}
     >
+      {radialBackdrop && (
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{ backgroundImage: radialBackdrop }}
+          aria-hidden="true"
+        />
+      )}
+
       {/* Top Action Bar */}
-      <header className="flex items-center justify-between px-5 pt-4 pb-2 shrink-0 z-20">
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={onOpenHistory}
-            aria-label="History"
-            className="w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
-            style={{ color: skin.inkMuted }}
-          >
-            <History className="w-[21px] h-[21px]" strokeWidth={1.9} />
-          </button>
+      <header className="relative flex items-center justify-between px-5 pt-[max(16px,env(safe-area-inset-top))] pb-1 shrink-0 z-20">
+        {previewSkinId ? (
+          <>
+            <button
+              type="button"
+              onClick={onExitPreview}
+              aria-label="Exit theme preview"
+              className="w-10 h-10 rounded-full flex items-center justify-center bg-black/35 text-white/85 cursor-pointer active:scale-90 transition-transform"
+            >
+              <X className="w-4 h-4" />
+            </button>
 
-          <AnimatePresence>
-            {settings.scientificAndConverter && (
-              <motion.button
-                key="sci-toggle"
+            <button
+              type="button"
+              onClick={onApplyPreview}
+              className="px-4 py-1.5 rounded-full font-condensed text-[12px] font-bold tracking-[0.08em] uppercase shadow-lg whitespace-nowrap cursor-pointer active:scale-95 transition-transform"
+              style={{ backgroundColor: skin.accent, color: skin.accentText }}
+            >
+              PREVIEWING {previewSkinId.toUpperCase()} • APPLY
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              aria-label="Skins and settings"
+              className="w-10 h-10 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
+              style={{ color: skin.inkMuted }}
+            >
+              <SlidersHorizontal className="w-[19px] h-[19px]" strokeWidth={1.8} />
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="flex items-center gap-0.5">
+              <button
                 type="button"
-                initial={{ opacity: 0, scale: 0.45 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.45 }}
-                transition={{ duration: settings.liteEffectsMode ? 0.1 : 0.2, ease: [0.16, 1, 0.3, 1] }}
-                onClick={onToggleSci}
-                aria-label="Scientific mode"
-                aria-expanded={sciOpen}
-                className="w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-200 active:scale-90 cursor-pointer font-bold text-[18px]"
-                style={{
-                  backgroundColor: sciOpen ? skin.accent : 'transparent',
-                  color: sciOpen ? skin.accentText : skin.inkMuted,
-                }}
+                onClick={onOpenHistory}
+                aria-label="History"
+                className="w-10 h-10 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
+                style={{ color: skin.inkMuted }}
               >
-                Σ
-              </motion.button>
-            )}
-          </AnimatePresence>
-        </div>
+                <Clock className="w-[19px] h-[19px]" strokeWidth={1.8} />
+              </button>
 
-        <div className="flex items-center gap-1">
-          <AnimatePresence>
-            {settings.scientificAndConverter && (
-              <motion.button
-                key="converter-toggle"
+              <AnimatePresence>
+                {settings.scientificAndConverter && (
+                  <motion.button
+                    key="sci-toggle"
+                    type="button"
+                    initial={{ opacity: 0, scale: 0.45 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.45 }}
+                    transition={{ duration: settings.liteEffectsMode ? 0.1 : 0.2, ease: [0.16, 1, 0.3, 1] }}
+                    onClick={onToggleSci}
+                    aria-label="Scientific mode"
+                    aria-expanded={sciOpen}
+                    className="w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-200 active:scale-90 cursor-pointer font-bold text-[18px]"
+                    style={{
+                      backgroundColor: sciOpen ? skin.accent : 'transparent',
+                      color: sciOpen ? skin.accentText : skin.inkMuted,
+                    }}
+                  >
+                    Σ
+                  </motion.button>
+                )}
+              </AnimatePresence>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <AnimatePresence>
+                {settings.scientificAndConverter && (
+                  <motion.button
+                    key="converter-toggle"
+                    type="button"
+                    initial={{ opacity: 0, scale: 0.45 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.45 }}
+                    transition={{ duration: settings.liteEffectsMode ? 0.1 : 0.2, ease: [0.16, 1, 0.3, 1] }}
+                    onClick={onOpenConverter}
+                    aria-label="Unit converter"
+                    className="w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
+                    style={{ color: skin.inkMuted }}
+                  >
+                    <RulerIcon className="w-[22px] h-[22px]" />
+                  </motion.button>
+                )}
+              </AnimatePresence>
+
+              <button
                 type="button"
-                initial={{ opacity: 0, scale: 0.45 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.45 }}
-                transition={{ duration: settings.liteEffectsMode ? 0.1 : 0.2, ease: [0.16, 1, 0.3, 1] }}
-                onClick={onOpenConverter}
-                aria-label="Unit converter"
+                onClick={onOpenSettings}
+                aria-label="Skins and settings"
                 className="w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
                 style={{ color: skin.inkMuted }}
               >
-                <RulerIcon className="w-[22px] h-[22px]" />
-              </motion.button>
-            )}
-          </AnimatePresence>
-
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            aria-label="Skins and settings"
-            className="w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
-            style={{ color: skin.inkMuted }}
-          >
-            <SlidersHorizontal className="w-[20px] h-[20px]" strokeWidth={1.9} />
-          </button>
-        </div>
+                <SlidersHorizontal className="w-[20px] h-[20px]" strokeWidth={1.9} />
+              </button>
+            </div>
+          </>
+        )}
       </header>
 
       {/* Display Area */}
-      <div className="relative flex-1 flex flex-col items-center justify-center px-5 min-h-[175px]">
+      <div className="relative flex-1 min-h-[140px] flex flex-col items-center justify-center px-5">
+        {/* Theme Live Environments: Reckoning Clock Dial & Mirage Shifting Dunes */}
+        {isReckoning && <ReckoningClockOverlay liteEffectsMode={settings.liteEffectsMode} />}
+        {isMirage && <MirageDunesOverlay />}
+
         {/* Radial subtle spotlight glow during clear or steady state */}
         <div
           className="pointer-events-none absolute inset-0 transition-opacity duration-300"
           style={{
-            opacity: clearPulse ? 0.65 : 0.18,
+            opacity: clearPulse ? 0.65 : isReckoning || isMirage ? 0.25 : 0.18,
             background: `radial-gradient(circle at 50% 48%, ${
-              skin.isDark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.78)'
+              isReckoning
+                ? 'rgba(60,232,122,0.22)'
+                : isMirage
+                  ? 'rgba(255,138,43,0.24)'
+                  : skin.isDark
+                    ? 'rgba(255,255,255,0.14)'
+                    : 'rgba(255,255,255,0.78)'
             } 0%, transparent 65%)`,
           }}
         />
@@ -552,13 +675,45 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
             legacyFont={settings.legacyFont}
             liteEffectsMode={settings.liteEffectsMode}
             isMuted={display.isMutedZero}
-            baseHeight={sciOpen ? 90 : 108}
-            maxWidth={316}
+            baseHeight={sciOpen ? 92 : 132}
+            maxWidth={326}
             evaluateTick={evaluateTick}
             clearTick={clearTick}
             replaceTick={replaceTick}
             isEvaluated={calcState.justEvaluated}
           />
+
+          {/* HOLD HERE Secret Scene Trigger for Reckoning & Mirage */}
+          {(isReckoning || isMirage) && (
+            <button
+              type="button"
+              onPointerDown={startSecretHold}
+              onPointerUp={endSecretHold}
+              onPointerLeave={endSecretHold}
+              onPointerCancel={endSecretHold}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (heldSecretRef.current) {
+                  heldSecretRef.current = false;
+                  return;
+                }
+                if (!secretActive) {
+                  revealSecretScene();
+                } else {
+                  setSecretActive(false);
+                }
+              }}
+              aria-label="Hold here to reveal secret theme scene"
+              className="mt-2.5 px-3 py-1 rounded-full font-condensed text-[11px] font-bold tracking-[0.22em] uppercase cursor-pointer transition-all active:scale-95 z-20"
+              style={{
+                color: isReckoning ? '#E0B96B' : '#FFBA72',
+                backgroundColor: secretActive ? skin.accentSoft : 'transparent',
+              }}
+              data-testid="hold-here-secret"
+            >
+              HOLD HERE
+            </button>
+          )}
 
           {/* Contextual Tip: Hold answer to copy */}
           <AnimatePresence>
@@ -598,31 +753,43 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
           </AnimatePresence>
         </div>
 
-        {/* Launch Intro Emblem Animation */}
+        {/* Secret Scene Overlay (Reckoning Masked Hood / Mirage Desert Sandworm) */}
         <AnimatePresence>
-          {showLaunchIntro && (
+          {secretActive && (isReckoning || isMirage) && (
             <motion.div
-              initial={{ opacity: 0, scale: 0.82 }}
-              animate={{ opacity: [0, 1, 1, 0], scale: [0.82, 1.04, 1, 1.1] }}
-              exit={{ opacity: 0, scale: 1.08 }}
-              transition={{ duration: 0.9, times: [0, 0.28, 0.72, 1], ease: [0.16, 1, 0.3, 1] }}
-              className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5 z-40"
-              style={{ backgroundColor: skin.canvasBg }}
+              initial={{ opacity: 0.2, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              onClick={() => setSecretActive(false)}
+              className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/60 backdrop-blur-[3px] cursor-pointer"
+              data-testid="secret-scene-overlay"
             >
-              <div className="grid grid-cols-2 gap-1.5 p-2 rounded-2xl shadow-lg" style={{ backgroundColor: '#181818' }}>
-                <span className="w-5 h-5 rounded-md bg-[#FFB300] text-[#181818] flex items-center justify-center text-[14px] font-black leading-none">+</span>
-                <span className="w-5 h-5 rounded-md bg-[#FFB300] text-[#181818] flex items-center justify-center text-[14px] font-black leading-none">−</span>
-                <span className="w-5 h-5 rounded-md bg-[#FFB300] text-[#181818] flex items-center justify-center text-[14px] font-black leading-none">×</span>
-                <span className="w-5 h-5 rounded-md text-white flex items-center justify-center text-[14px] font-black leading-none" style={{ backgroundColor: skin.accent }}>÷</span>
-              </div>
-              <span
-                className="font-condensed text-[14px] font-bold tracking-[0.26em] uppercase"
-                style={{ color: skin.ink }}
-              >
-                ESSENTIAL CALC
+              {isReckoning ? (
+                <>
+                  <ReckoningMaskArt className="w-40 h-44 drop-shadow-[0_0_32px_rgba(60,232,122,0.55)]" />
+                  <span className="mt-2 font-condensed text-[14px] font-bold tracking-[0.26em] uppercase text-[#3CE87A]">
+                    THE FINAL HOUR
+                  </span>
+                </>
+              ) : (
+                <>
+                  <MirageSandwormArt className="w-40 h-44 drop-shadow-[0_0_30px_rgba(255,138,43,0.5)]" />
+                  <span className="mt-2 font-condensed text-[14px] font-bold tracking-[0.26em] uppercase text-[#FFAE5C]">
+                    SOMETHING SLEEPS BELOW
+                  </span>
+                </>
+              )}
+              <span className="mt-1 text-[10px] tracking-wider uppercase text-white/55">
+                Tap or release to return
               </span>
             </motion.div>
           )}
+        </AnimatePresence>
+
+        {/* Theme-Specific Launch Intro Emblem Animation */}
+        <AnimatePresence>
+          {showLaunchIntro && <ThemeLaunchSplash skin={skin} />}
         </AnimatePresence>
       </div>
 
@@ -753,11 +920,43 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
         initial={showLaunchIntro ? { opacity: 0, y: 18 } : false}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, delay: showLaunchIntro ? 0.25 : 0, ease: [0.16, 1, 0.3, 1] }}
-        className="px-4 pb-5 pt-2 shrink-0"
+        className="relative z-10 px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-1 shrink-0"
       >
-        <div className="grid grid-cols-4 gap-y-1.5">
+        <div className="grid grid-cols-4 gap-1">
           {mainKeys.flat().map((k) => {
             const isOp = k.kind === 'op';
+            const isFn = k.kind === 'fn';
+            const mat = settings.material;
+            const hasKeycapSurface = mat !== 'default';
+            const keycapStyle: React.CSSProperties =
+              mat === 'chrome'
+                ? {
+                    background: 'linear-gradient(155deg, rgba(255,255,255,0.12), rgba(255,255,255,0.03))',
+                    border: '1px solid rgba(255,255,255,0.16)',
+                  }
+                : mat === 'glass'
+                  ? {
+                      backgroundColor: 'rgba(255,255,255,0.08)',
+                      border: '1px solid rgba(255,255,255,0.20)',
+                    }
+                  : mat === 'wood'
+                    ? {
+                        background: 'linear-gradient(160deg, rgba(229,152,82,0.14), rgba(0,0,0,0.10))',
+                        border: '1px solid rgba(229,152,82,0.22)',
+                      }
+                    : mat === 'neon'
+                      ? {
+                          backgroundColor: 'rgba(60,232,122,0.06)',
+                          border: `1px solid ${isOp ? skin.accent : 'rgba(60,232,122,0.28)'}`,
+                        }
+                      : mat === 'mechanical'
+                        ? {
+                            backgroundColor: skin.cardBg,
+                            borderBottom: `3px solid ${skin.divider}`,
+                            borderTop: '1px solid rgba(255,255,255,0.10)',
+                          }
+                        : {};
+
             return (
               <button
                 key={k.id}
@@ -774,23 +973,32 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                           ? 'Equals'
                           : k.label
                 }
-                className="group relative h-[58px] sm:h-[62px] flex items-center justify-center cursor-pointer active:scale-90 transition-transform duration-100"
+                style={hasKeycapSurface ? keycapStyle : undefined}
+                className={`group relative h-[clamp(46px,7.1dvh,60px)] flex items-center justify-center cursor-pointer active:scale-90 transition-transform duration-100 ${
+                  hasKeycapSurface ? 'rounded-2xl' : ''
+                }`}
               >
                 {/* Tactile circular key press feedback via zero-render CSS active */}
                 <span
-                  className="pointer-events-none absolute w-[58px] h-[58px] rounded-full opacity-0 scale-75 group-active:opacity-100 group-active:scale-105 transition-all duration-150"
+                  className="pointer-events-none absolute w-[50px] h-[50px] rounded-full opacity-0 scale-75 group-active:opacity-100 group-active:scale-105 transition-all duration-150"
                   style={{
                     backgroundColor: isOp ? skin.accentSoft : skin.keyPressBg,
                   }}
                 />
                 {k.id === 'BS' ? (
-                  <BackspaceIcon color={skin.ink} />
+                  <BackspaceIcon color={skin.inkMuted} />
                 ) : (
                   <span
-                    className="relative z-10 text-[27px] leading-none font-medium tabular-nums"
+                    className={`relative z-10 font-condensed leading-none tabular-nums ${
+                      k.id === '+/-'
+                        ? 'text-[23px] sm:text-[25px] tracking-tight'
+                        : isOp
+                          ? 'text-[30px] sm:text-[32px]'
+                          : 'text-[30px] sm:text-[32px]'
+                    }`}
                     style={{
-                      color: isOp ? skin.accent : skin.ink,
-                      fontWeight: isOp ? 600 : 500,
+                      color: isOp ? skin.accent : isFn ? skin.inkMuted : skin.ink,
+                      fontWeight: isOp ? 700 : 600,
                     }}
                   >
                     {k.label}

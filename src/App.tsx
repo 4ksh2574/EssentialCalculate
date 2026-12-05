@@ -22,14 +22,35 @@ import {
   selectExpressionToken,
 } from './logic/calculator';
 import { playCalcSound, SoundKind, triggerHaptic } from './utils/sound';
+import {
+  getMaterialSoundProfile,
+  getSkinSoundProfile,
+  parseLaunchMode,
+} from './logic/themeEffects';
+import { syncAppIconAndManifest } from './utils/appShortcuts';
+import {
+  applyNativeSystemBarVisibility,
+  enterImmersiveFullscreen,
+  exitImmersiveFullscreen,
+  isMobileOrApkContext,
+  isTopLevelWindow,
+} from './utils/fullscreen';
+import { usePWAInstall } from './utils/usePWAInstall';
 import { CalculatorView } from './components/CalculatorView';
 import { ConverterView } from './components/ConverterView';
+import { DunesdayModalView, DunesdayShowcaseModal } from './components/DunesdayShowcaseModal';
 import { HistorySheet } from './components/HistorySheet';
 import { SettingsSheet } from './components/SettingsSheet';
 import { SkinStoreView } from './components/SkinStoreView';
-import { RateModal, WidgetsModal } from './components/WidgetsAndRateModals';
+import {
+  QuickTileModal,
+  QuickTileOverlay,
+  RateModal,
+  WidgetsModal,
+} from './components/WidgetsAndRateModals';
 
-const STORAGE_SETTINGS_KEY = 'essential_calc_settings_v2';
+const STORAGE_SETTINGS_KEY = 'essential_calc_settings_v3';
+const PREV_SETTINGS_KEY = 'essential_calc_settings_v2';
 const LEGACY_SETTINGS_KEY = 'essential_calc_settings_v1';
 const STORAGE_HISTORY_KEY = 'essential_calc_history_v1';
 const STORAGE_TIPS_KEY = 'essential_calc_tips_v1';
@@ -38,8 +59,9 @@ const DEFAULT_SETTINGS: SettingsState = {
   skin: 'newsprint',
   material: 'default',
   appIcon: 'operators',
-  legacyFont: true,
+  legacyFont: false,
   launchAnimation: true,
+  immersiveFullscreen: true,
   scientificAndConverter: true,
   livePreviewOnTop: true,
   soundEffects: true,
@@ -70,17 +92,28 @@ function loadJson<T>(key: string, fallback: T): T {
 }
 
 export default function App() {
+  const initialLaunchMode =
+    typeof window !== 'undefined' ? parseLaunchMode(window.location.search) : null;
+
   const [settings, setSettings] = useState<SettingsState>(() => {
-    const v2 = loadJson<Partial<SettingsState> | null>(STORAGE_SETTINGS_KEY, null);
-    if (v2) {
-      return { ...DEFAULT_SETTINGS, ...v2 };
+    const v3 = loadJson<Partial<SettingsState> | null>(STORAGE_SETTINGS_KEY, null);
+    let merged: SettingsState;
+    if (v3) {
+      merged = { ...DEFAULT_SETTINGS, ...v3 };
+    } else {
+      const v2 = loadJson<Partial<SettingsState> | null>(PREV_SETTINGS_KEY, null);
+      const base = v2 ?? loadJson<Partial<SettingsState>>(LEGACY_SETTINGS_KEY, {});
+      merged = {
+        ...DEFAULT_SETTINGS,
+        ...base,
+        legacyFont: false,
+        liteEffectsMode: false,
+      };
     }
-    const v1 = loadJson<Partial<SettingsState>>(LEGACY_SETTINGS_KEY, {});
-    return {
-      ...DEFAULT_SETTINGS,
-      ...v1,
-      liteEffectsMode: false,
-    };
+    if (initialLaunchMode?.skinOverride) {
+      merged.skin = initialLaunchMode.skinOverride;
+    }
+    return merged;
   });
 
   const [history, setHistory] = useState<HistoryItem[]>(() => {
@@ -104,27 +137,93 @@ export default function App() {
   const [evaluateTick, setEvaluateTick] = useState(0);
   const [clearTick, setClearTick] = useState(0);
   const [replaceTick, setReplaceTick] = useState(0);
-  const [activeScreen, setActiveScreen] = useState<'calculator' | 'converter' | 'store'>('calculator');
+  const [activeScreen, setActiveScreen] = useState<'calculator' | 'converter' | 'store'>(
+    initialLaunchMode?.initialScreen ?? 'calculator',
+  );
   const [sciOpen, setSciOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [widgetsOpen, setWidgetsOpen] = useState(false);
+  const [quickTileModalOpen, setQuickTileModalOpen] = useState(false);
+  const [quickTileOverlayOpen, setQuickTileOverlayOpen] = useState(
+    initialLaunchMode?.quickTile ?? false,
+  );
+  const [dunesdayOpen, setDunesdayOpen] = useState(false);
+  const [dunesdayView, setDunesdayView] = useState<DunesdayModalView>('hub');
+  const [previewSkinId, setPreviewSkinId] = useState<'reckoning' | 'mirage' | null>(null);
   const [rateOpen, setRateOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [clipboardCache, setClipboardCache] = useState<string>('175');
 
+  const pwaInstall = usePWAInstall();
   const calcStateRef = useRef(calcState);
   calcStateRef.current = calcState;
 
   const [showLaunchIntro, setShowLaunchIntro] = useState<boolean>(() => {
-    if (typeof window !== 'undefined' && window.location.search.includes('autostart=1')) {
+    if (initialLaunchMode?.autostart) {
       return false;
     }
     return settings.launchAnimation;
   });
 
   const toastTimerRef = useRef<number | null>(null);
-  const skin = ALL_SKINS[settings.skin] || ALL_SKINS.newsprint;
+  const effectiveSkinId = previewSkinId ?? settings.skin;
+  const skin = ALL_SKINS[effectiveSkinId] || ALL_SKINS.newsprint;
+  const activeSoundProfile =
+    previewSkinId === 'reckoning'
+      ? 'reckoning'
+      : previewSkinId === 'mirage'
+        ? 'mirage'
+        : settings.soundProfile;
+
+  // Register lightweight service worker cleanly once
+  useEffect(() => {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const base =
+        (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL || '/';
+      const swUrl = `${base.endsWith('/') ? base : `${base}/`}sw.js`;
+      navigator.serviceWorker.register(swUrl).catch(() => {
+        // Ignore in restricted iframe/sandbox contexts
+      });
+    }
+  }, []);
+
+  // Dynamically sync Favicon, iOS Apple Touch Icon, theme-color, and Manifest whenever appIcon or skin changes
+  useEffect(() => {
+    void syncAppIconAndManifest(settings.appIcon, skin);
+  }, [settings.appIcon, skin]);
+
+  // Keep root document background synced so edge-to-edge bars & swipe peeks never flash white
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.style.backgroundColor = skin.canvasBg;
+      document.body.style.backgroundColor = skin.canvasBg;
+    }
+  }, [skin.canvasBg]);
+
+  // Sticky-immersive fullscreen on mobile/Android APKs: hides status & nav bars until swiped from bottom
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    applyNativeSystemBarVisibility(settings.immersiveFullscreen);
+    if (!settings.immersiveFullscreen) return;
+    if (!isTopLevelWindow() || !isMobileOrApkContext()) return;
+
+    const triggerImmersive = () => {
+      void enterImmersiveFullscreen();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        applyNativeSystemBarVisibility(true);
+      }
+    };
+
+    window.addEventListener('pointerdown', triggerImmersive, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pointerdown', triggerImmersive);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [settings.immersiveFullscreen]);
 
   // Persist settings, history, and tips
   useEffect(() => {
@@ -176,16 +275,40 @@ export default function App() {
 
   const feedback = useCallback(
     (kind: SoundKind = 'digit') => {
-      playCalcSound(settings.soundEffects, settings.soundVolume, settings.soundProfile, kind);
-      triggerHaptic(settings.hapticFeedback, settings.hapticIntensity);
+      playCalcSound(settings.soundEffects, settings.soundVolume, activeSoundProfile, kind);
+      triggerHaptic(settings.hapticFeedback, settings.hapticIntensity, kind === 'secret');
     },
     [
       settings.soundEffects,
       settings.soundVolume,
-      settings.soundProfile,
+      activeSoundProfile,
       settings.hapticFeedback,
       settings.hapticIntensity,
     ],
+  );
+
+  const applySkinWithThemeAudio = useCallback(
+    (skinId: SkinId, replayIntro = false) => {
+      const themeSound = getSkinSoundProfile(skinId);
+      setPreviewSkinId(null);
+      setSettings((s) => ({
+        ...s,
+        skin: skinId,
+        soundProfile:
+          themeSound ??
+          (s.soundProfile === 'reckoning' || s.soundProfile === 'mirage'
+            ? getMaterialSoundProfile(s.material)
+            : s.soundProfile),
+        unlockedItems: s.unlockedItems.includes(skinId)
+          ? s.unlockedItems
+          : [...s.unlockedItems, skinId],
+      }));
+      if (replayIntro && settings.launchAnimation) {
+        setShowLaunchIntro(true);
+      }
+      showToast(`APPLIED ${ALL_SKINS[skinId].name} THEME`);
+    },
+    [settings.launchAnimation, showToast],
   );
 
   const handleDigit = useCallback(
@@ -335,6 +458,9 @@ export default function App() {
         historyOpen ||
         settingsOpen ||
         widgetsOpen ||
+        quickTileModalOpen ||
+        quickTileOverlayOpen ||
+        dunesdayOpen ||
         rateOpen
       ) {
         return;
@@ -381,6 +507,9 @@ export default function App() {
     historyOpen,
     settingsOpen,
     widgetsOpen,
+    quickTileModalOpen,
+    quickTileOverlayOpen,
+    dunesdayOpen,
     rateOpen,
     handleDigit,
     handleOperator,
@@ -397,14 +526,22 @@ export default function App() {
       ? calcState.currentInput
       : history[0]?.result || '0');
 
+  const isMobileApk = typeof window !== 'undefined' && isMobileOrApkContext();
+
   return (
     <main
-      className="w-full h-dvh flex items-center justify-center transition-colors duration-300 overflow-hidden"
-      style={{ backgroundColor: skin.studioBg }}
+      className={`fixed inset-0 w-full h-full flex items-center justify-center transition-colors duration-300 overflow-hidden ${
+        isMobileApk ? '' : 'md:static md:inset-auto md:h-dvh'
+      }`}
+      style={{ backgroundColor: isMobileApk ? skin.canvasBg : skin.studioBg }}
     >
-      {/* Mobile-full / Desktop tactile device frame */}
+      {/* Mobile-full / APK edge-to-edge / Desktop tactile device frame */}
       <div
-        className="relative w-full h-full sm:w-[412px] sm:h-[min(860px,93dvh)] sm:rounded-[34px] overflow-hidden shadow-none sm:shadow-[0_32px_80px_rgba(0,0,0,0.28)] sm:border"
+        className={`relative w-full h-full overflow-hidden ${
+          isMobileApk
+            ? 'rounded-none border-0 shadow-none'
+            : 'md:w-[412px] md:h-[min(860px,93dvh)] md:rounded-[34px] shadow-none md:shadow-[0_32px_80px_rgba(0,0,0,0.28)] md:border'
+        }`}
         style={{
           backgroundColor: skin.canvasBg,
           borderColor: skin.isDark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.08)',
@@ -424,6 +561,26 @@ export default function App() {
             evaluateTick={evaluateTick}
             clearTick={clearTick}
             replaceTick={replaceTick}
+            previewSkinId={previewSkinId}
+            onApplyPreview={() => {
+              if (previewSkinId) {
+                feedback('equals');
+                applySkinWithThemeAudio(previewSkinId, true);
+              }
+            }}
+            onExitPreview={() => {
+              feedback('toggle');
+              setPreviewSkinId(null);
+            }}
+            onSecretSceneReveal={() => {
+              playCalcSound(
+                settings.soundEffects,
+                Math.max(settings.soundVolume, 45),
+                skin.id === 'mirage' ? 'mirage' : 'reckoning',
+                'secret',
+              );
+              triggerHaptic(settings.hapticFeedback, settings.hapticIntensity, true);
+            }}
             onToggleSci={() => {
               feedback('toggle');
               setSciOpen((v) => !v);
@@ -494,37 +651,28 @@ export default function App() {
                   feedback('toggle');
                   setActiveScreen('calculator');
                 }}
+                onOpenDunesday={(view) => {
+                  feedback('toggle');
+                  setDunesdayView(view);
+                  setDunesdayOpen(true);
+                }}
                 onUnlockAndApplySkin={(skinId: SkinId) => {
                   feedback('equals');
-                  setSettings((s) => ({
-                    ...s,
-                    skin: skinId,
-                    unlockedItems: s.unlockedItems.includes(skinId)
-                      ? s.unlockedItems
-                      : [...s.unlockedItems, skinId],
-                  }));
-                  showToast(`APPLIED ${ALL_SKINS[skinId].name} SKIN`);
+                  applySkinWithThemeAudio(skinId, true);
                 }}
                 onUnlockMaterial={(materialId: MaterialId) => {
                   feedback('equals');
                   const key = `mat-${materialId}`;
-                  const profileMap: Record<MaterialId, SettingsState['soundProfile']> = {
-                    default: 'pop',
-                    chrome: 'typewriter',
-                    glass: 'mellow',
-                    wood: 'mellow',
-                    neon: 'pop',
-                    mechanical: 'typewriter',
-                  };
+                  const matSound = getMaterialSoundProfile(materialId);
                   setSettings((s) => ({
                     ...s,
                     material: materialId,
-                    soundProfile: profileMap[materialId],
+                    soundProfile: matSound,
                     unlockedItems: s.unlockedItems.includes(key)
                       ? s.unlockedItems
                       : [...s.unlockedItems, key],
                   }));
-                  showToast(`ENABLED ${materialId.toUpperCase()} MATERIAL`);
+                  showToast(`ENABLED ${materialId.toUpperCase()} MATERIAL & SOUND`);
                 }}
                 onUnlockEverything={() => {
                   feedback('equals');
@@ -580,20 +728,31 @@ export default function App() {
           settings={settings}
           onSelectSkin={(skinId) => {
             feedback('toggle');
-            setSettings((s) => ({ ...s, skin: skinId }));
+            applySkinWithThemeAudio(skinId, true);
           }}
           onOpenStore={() => {
             feedback('toggle');
             setSettingsOpen(false);
             setActiveScreen('store');
           }}
+          onOpenDunesday={() => {
+            feedback('toggle');
+            setSettingsOpen(false);
+            setDunesdayView('hub');
+            setDunesdayOpen(true);
+          }}
           onSelectAppIcon={(iconId: AppIconId) => {
             feedback('toggle');
             setSettings((s) => ({ ...s, appIcon: iconId }));
-            showToast(`APP ICON SET TO ${iconId.toUpperCase()}`);
+            showToast(`APP ICON UPDATED TO ${iconId.toUpperCase()}`);
           }}
           onUpdateSettings={(patch) => {
             feedback('toggle');
+            if (patch.immersiveFullscreen === true) {
+              void enterImmersiveFullscreen();
+            } else if (patch.immersiveFullscreen === false) {
+              void exitImmersiveFullscreen();
+            }
             setSettings((s) => {
               const next = { ...s, ...patch };
               if (patch.launchAnimation === true) {
@@ -602,8 +761,13 @@ export default function App() {
               return next;
             });
           }}
-          onVolumePreview={(vol) => {
-            playCalcSound(settings.soundEffects, vol, settings.soundProfile, 'digit');
+          onVolumePreview={(vol, profileOverride) => {
+            playCalcSound(
+              settings.soundEffects,
+              vol,
+              profileOverride ?? settings.soundProfile,
+              'digit',
+            );
           }}
           onResetTips={() => {
             feedback('toggle');
@@ -616,7 +780,7 @@ export default function App() {
           }}
           onAddQuickTile={() => {
             feedback('toggle');
-            showToast('QUICK SETTINGS TILE READY');
+            setQuickTileModalOpen(true);
           }}
           onOpenWidgets={() => {
             feedback('toggle');
@@ -626,6 +790,65 @@ export default function App() {
             feedback('toggle');
             setRateOpen(true);
           }}
+        />
+
+        {/* Dunesday / Reckoning / Mirage Interactive Showcase Modal */}
+        <DunesdayShowcaseModal
+          open={dunesdayOpen}
+          view={dunesdayView}
+          onChangeView={setDunesdayView}
+          onClose={() => setDunesdayOpen(false)}
+          onStartLivePreview={(id) => {
+            setDunesdayOpen(false);
+            setSettingsOpen(false);
+            setActiveScreen('calculator');
+            setPreviewSkinId(id);
+          }}
+          onApplySkin={(id) => {
+            setDunesdayOpen(false);
+            setSettingsOpen(false);
+            setActiveScreen('calculator');
+            applySkinWithThemeAudio(id, true);
+          }}
+          onEnableBoth={() => {
+            setDunesdayOpen(false);
+            setSettingsOpen(false);
+            setActiveScreen('calculator');
+            applySkinWithThemeAudio('reckoning', true);
+          }}
+          soundEnabled={settings.soundEffects}
+          soundVolume={settings.soundVolume}
+          hapticEnabled={settings.hapticFeedback}
+          hapticIntensity={settings.hapticIntensity}
+        />
+
+        {/* Quick Tile Setup & Compact Quick Tile Mode Overlay */}
+        <QuickTileModal
+          open={quickTileModalOpen}
+          onClose={() => setQuickTileModalOpen(false)}
+          skin={skin}
+          appIcon={settings.appIcon}
+          isInstallable={pwaInstall.isInstallable}
+          isInstalled={pwaInstall.isInstalled}
+          isIOS={pwaInstall.isIOS}
+          onInstallApp={pwaInstall.install}
+          onOpenQuickTileOverlay={() => {
+            setSettingsOpen(false);
+            setActiveScreen('calculator');
+            setQuickTileOverlayOpen(true);
+          }}
+          onNotify={showToast}
+        />
+
+        <QuickTileOverlay
+          open={quickTileOverlayOpen}
+          skin={skin}
+          onExpandFull={() => {
+            feedback('toggle');
+            setQuickTileOverlayOpen(false);
+          }}
+          onCopy={handleCopyAnswer}
+          onPlaySound={(k) => feedback(k)}
         />
 
         {/* Widgets & Rate Modals */}

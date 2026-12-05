@@ -8,6 +8,7 @@ interface SkinStoreViewProps {
   skin: SkinTheme;
   settings: SettingsState;
   onBack: () => void;
+  onOpenDunesday: (view: 'hub' | 'reckoning' | 'mirage') => void;
   onUnlockAndApplySkin: (skinId: SkinId) => void;
   onUnlockMaterial: (materialId: MaterialId) => void;
   onUnlockEverything: () => void;
@@ -17,6 +18,7 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
   skin,
   settings,
   onBack,
+  onOpenDunesday,
   onUnlockAndApplySkin,
   onUnlockMaterial,
   onUnlockEverything,
@@ -35,7 +37,7 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
       style={{ backgroundColor: skin.canvasBg, color: skin.ink }}
     >
       {/* Header */}
-      <header className="relative flex items-center justify-center px-5 pt-4 pb-3 shrink-0">
+      <header className="relative flex items-center justify-center px-5 pt-[max(16px,env(safe-area-inset-top))] pb-3 shrink-0">
         <button
           type="button"
           onClick={onBack}
@@ -51,7 +53,7 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
       </header>
 
       {/* Scrollable Store Content */}
-      <div className="flex-1 overflow-y-auto px-5 pb-10 no-scrollbar">
+      <div className="flex-1 overflow-y-auto px-5 pb-[max(40px,env(safe-area-inset-bottom))] no-scrollbar">
         {/* EVERYTHING COLLECTION */}
         <button
           type="button"
@@ -106,7 +108,7 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
         {/* DUNESDAY LIMITED EDITION */}
         <button
           type="button"
-          onClick={() => onUnlockAndApplySkin('mirage')}
+          onClick={() => onOpenDunesday('hub')}
           className="w-full rounded-2xl p-4 mb-6 flex items-center justify-between text-left cursor-pointer active:scale-[0.985] transition-transform"
           style={{
             background: 'linear-gradient(125deg, #27130B 0%, #140B07 60%, #1B1712 100%)',
@@ -164,7 +166,7 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
               <div key={id} className="flex flex-col">
                 <button
                   type="button"
-                  onClick={() => onUnlockAndApplySkin(id)}
+                  onClick={() => onOpenDunesday(id)}
                   className="relative rounded-2xl p-3 h-[196px] flex flex-col justify-between overflow-hidden cursor-pointer active:scale-[0.98] transition-transform text-left"
                   style={{
                     backgroundColor: s.canvasBg,

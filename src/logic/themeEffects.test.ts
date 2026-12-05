@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ALL_SKINS } from '../data/skins';
+import {
+  buildWebAppManifest,
+  generateAppIconSvg,
+  getClockAngles,
+  getMaterialSoundProfile,
+  getSkinSoundProfile,
+  parseLaunchMode,
+} from './themeEffects';
+import { AppIconId } from '../types/calculator';
+
+test('getClockAngles calculates exact continuous hour, minute, and second angles', () => {
+  // 03:15:30.500
+  const sample = new Date(2026, 0, 1, 3, 15, 30, 500);
+  const angles = getClockAngles(sample);
+  assert.equal(angles.secondDeg, 183);
+  assert.ok(Math.abs(angles.minuteDeg - 93.05) < 0.05);
+  assert.ok(Math.abs(angles.hourDeg - 97.75) < 0.05);
+
+  // Midnight 00:00:00
+  const midnight = new Date(2026, 0, 1, 0, 0, 0, 0);
+  const zeroAngles = getClockAngles(midnight);
+  assert.equal(zeroAngles.secondDeg, 0);
+  assert.equal(zeroAngles.minuteDeg, 0);
+  assert.equal(zeroAngles.hourDeg, 0);
+});
+
+test('parseLaunchMode handles quick tile, converter deep link, autostart, and skin query params', () => {
+  const quick = parseLaunchMode('?quick=1');
+  assert.equal(quick.quickTile, true);
+  assert.equal(quick.autostart, true);
+  assert.equal(quick.initialScreen, 'calculator');
+
+  const conv = parseLaunchMode('?view=converter&skin=reckoning');
+  assert.equal(conv.initialScreen, 'converter');
+  assert.equal(conv.skinOverride, 'reckoning');
+
+  const invalidSkin = parseLaunchMode('?skin=nonexistent');
+  assert.equal(invalidSkin.skinOverride, null);
+});
+
+test('generateAppIconSvg outputs valid SVG markup for all 8 app icons', () => {
+  const ids: AppIconId[] = [
+    'classic',
+    'keypad',
+    'plus',
+    'operators',
+    'plus-minus',
+    'percent',
+    'root',
+    'ruler',
+  ];
+  for (const id of ids) {
+    const svg = generateAppIconSvg(id);
+    assert.ok(svg.startsWith('<svg '), `Expected <svg> for ${id}`);
+    assert.ok(svg.endsWith('</svg>'), `Expected </svg> for ${id}`);
+  }
+});
+
+test('buildWebAppManifest outputs valid PWA metadata with <= 12 char short_name and Quick Tile shortcut', () => {
+  const manifest = buildWebAppManifest({
+    baseUrl: '/EssentialCalculate',
+    skin: ALL_SKINS.reckoning,
+    appIcon: 'operators',
+    svgUrl: 'data:image/svg+xml;utf8,mock',
+    png192Url: 'data:image/png;base64,mock192',
+    png512Url: 'data:image/png;base64,mock512',
+  });
+  assert.equal(manifest.start_url, '/EssentialCalculate/');
+  assert.equal(manifest.display, 'fullscreen');
+  assert.deepEqual(manifest.display_override, ['fullscreen', 'standalone']);
+  assert.equal(manifest.orientation, 'portrait');
+  assert.ok(manifest.short_name.length <= 12);
+  assert.equal(manifest.theme_color, ALL_SKINS.reckoning.canvasBg);
+  assert.equal(manifest.shortcuts[0].url, '/EssentialCalculate/?quick=1');
+  assert.equal(manifest.icons.length, 4);
+});
+
+test('skin and material sound profile helpers resolve Reckoning, Mirage, and tactile materials', () => {
+  assert.equal(getSkinSoundProfile('reckoning'), 'reckoning');
+  assert.equal(getSkinSoundProfile('mirage'), 'mirage');
+  assert.equal(getSkinSoundProfile('marigold'), null);
+  assert.equal(getMaterialSoundProfile('chrome'), 'chrome');
+  assert.equal(getMaterialSoundProfile('mechanical'), 'mechanical');
+});

@@ -185,7 +185,7 @@ export const ConverterView: React.FC<ConverterViewProps> = ({
       style={{ backgroundColor: skin.canvasBg, color: skin.ink }}
     >
       {/* Top Header */}
-      <header className="relative flex items-center justify-center px-5 pt-4 pb-2 shrink-0">
+      <header className="relative flex items-center justify-center px-5 pt-[max(16px,env(safe-area-inset-top))] pb-2 shrink-0">
         <button
           type="button"
           onClick={onBack}
@@ -346,7 +346,7 @@ export const ConverterView: React.FC<ConverterViewProps> = ({
       </div>
 
       {/* Converter 4 x 4 Keypad */}
-      <div className="px-4 pb-5 pt-2 shrink-0">
+      <div className="px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-2 shrink-0">
         <div className="grid grid-cols-4 gap-y-1.5">
           {[
             { id: '7', label: '7', kind: 'num', onClick: () => handleDigit('7') },

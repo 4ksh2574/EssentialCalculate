@@ -898,3 +898,16 @@ function formatExpressionForHistory(tokens: string[]): string {
   }
   return out.trim();
 }
+
+export function evaluateExpressionString(
+  expr: string,
+  angleUnit: AngleUnit = 'DEG',
+): string | null {
+  const normalized = expr.replace(/\*/g, '×').replace(/\//g, '÷').replace(/\s+/g, '');
+  if (!normalized) return '0';
+  const rawTokens = normalized.match(/\d+(?:\.\d+)?%?|π|e|[+\-×÷^()]/g);
+  if (!rawTokens || rawTokens.length === 0) return null;
+  const val = evaluateTokens(rawTokens, angleUnit);
+  if (val === null) return null;
+  return formatNumericResult(val);
+}
