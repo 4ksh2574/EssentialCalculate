@@ -1,5 +1,16 @@
 # Essential Calculate — Changelog
 
+## [1.0.1] — 2026-12-05
+
+### Added & Improved
+- Edge-to-edge sticky-immersive fullscreen support hiding status and system navigation bars until swiped from the bottom.
+- Automatic GitHub Actions APK build version increment (+1 patch per build) with synchronized Android `versionCode`, `versionName`, release APK filename, and live in-app version footer.
+- Fullscreen PWA manifest (`manifest.webmanifest`) and icon assets for standalone/fullscreen installation.
+
+### Release
+- Version: 1.0.1
+- Tag: v1.0.1
+
 ## [1.0.0] — 2026-12-04
 
 First official version.

@@ -5,6 +5,10 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
+  const pkgPath = path.resolve(__dirname, 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  const appVersion = String(pkg.version || '1.0.1');
+
   const repo = process.env.GITHUB_REPOSITORY?.split('/')[1];
   const base =
     process.env.CAPACITOR_BUILD === 'true'
@@ -15,6 +19,9 @@ export default defineConfig(() => {
 
   return {
     base,
+    define: {
+      __APP_VERSION__: JSON.stringify(appVersion),
+    },
     plugins: [
       react(),
       tailwindcss(),

@@ -609,7 +609,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   className="text-[10px] font-semibold tracking-[0.16em] uppercase"
                   style={{ color: skin.inkMuted }}
                 >
-                  ESSENTIALCALC • VERSION 1.0.0
+                  ESSENTIALCALC • VERSION {typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.1'}
                 </span>
                 <span
                   className="text-[10px] font-semibold tracking-[0.14em] opacity-80"

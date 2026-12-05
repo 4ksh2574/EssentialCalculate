@@ -8,26 +8,45 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing release tag to attach the APK to"
-        required: true
-        default: "v1.0.0"
+        description: "Optional version/tag override (leave empty to auto-bump +1)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
 
 jobs:
   build-apk:
+    if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout release source
+      - name: Checkout source
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.release.target_commitish || github.ref }}
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Auto-bump app version for APK build
+        id: bump
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: node scripts/bump-version.mjs
+
+      - name: Commit bumped version to repository
+        if: ${{ steps.bump.outputs.changed == 'true' && github.event_name != 'release' && github.ref_type == 'branch' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json CHANGELOG.md
+          git commit -m "chore(release): bump version to ${{ steps.bump.outputs.tag }} [skip ci]"
+          git pull --rebase origin "${{ github.ref_name }}" || true
+          git push origin "HEAD:${{ github.ref_name }}"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -56,16 +75,29 @@ jobs:
       - name: Sync Android project
         run: npx cap sync android
 
+      - name: Configure Android version & sticky-immersive fullscreen
+        env:
+          APP_VERSION: ${{ steps.bump.outputs.version }}
+          ANDROID_VERSION_CODE: ${{ steps.bump.outputs.version_code }}
+        run: node scripts/configure-android.mjs
+
       - name: Build debug APK
         working-directory: android
         run: chmod +x gradlew && ./gradlew assembleDebug
 
       - name: Rename APK for release
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk EssentialCalculate-v1.0.0.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "EssentialCalculate-${{ steps.bump.outputs.tag }}.apk"
+
+      - name: Upload APK workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EssentialCalculate-${{ steps.bump.outputs.tag }}
+          path: EssentialCalculate-${{ steps.bump.outputs.tag }}.apk
 
       - name: Attach APK to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.release.tag_name || inputs.tag || 'v1.0.0' }}
-          files: EssentialCalculate-v1.0.0.apk
+          tag_name: ${{ steps.bump.outputs.tag }}
+          name: EssentialCalculate ${{ steps.bump.outputs.tag }}
+          files: EssentialCalculate-${{ steps.bump.outputs.tag }}.apk
           fail_on_unmatched_files: true

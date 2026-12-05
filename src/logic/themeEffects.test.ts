@@ -9,6 +9,7 @@ import {
   getSkinSoundProfile,
   parseLaunchMode,
 } from './themeEffects';
+import { bumpPatchVersion, parseSemVer, toAndroidVersionCode } from './version';
 import { AppIconId } from '../types/calculator';
 
 test('getClockAngles calculates exact continuous hour, minute, and second angles', () => {
@@ -84,4 +85,14 @@ test('skin and material sound profile helpers resolve Reckoning, Mirage, and tac
   assert.equal(getSkinSoundProfile('marigold'), null);
   assert.equal(getMaterialSoundProfile('chrome'), 'chrome');
   assert.equal(getMaterialSoundProfile('mechanical'), 'mechanical');
+});
+
+test('version auto-bump advances patch by 1 and computes monotonic Android versionCode', () => {
+  assert.deepEqual(parseSemVer('v1.0.1'), { major: 1, minor: 0, patch: 1 });
+  assert.equal(bumpPatchVersion('1.0.0'), '1.0.1');
+  assert.equal(bumpPatchVersion('1.0.1'), '1.0.2');
+  assert.equal(bumpPatchVersion('1.0.9'), '1.0.10');
+  assert.equal(toAndroidVersionCode('1.0.1'), 10001);
+  assert.equal(toAndroidVersionCode('1.0.2'), 10002);
+  assert.ok(toAndroidVersionCode('1.0.2') > toAndroidVersionCode('1.0.1'));
 });
