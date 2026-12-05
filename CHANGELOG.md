@@ -1,5 +1,14 @@
 # Essential Calculate — Changelog
 
+## [1.0.2] — 2026-12-05
+
+Automated Android APK build release (v1.0.2).
+
+### Release
+- Version: 1.0.2
+- Tag: v1.0.2
+- Android versionCode: 10002
+
 ## [1.0.1] — 2026-12-05
 
 ### Added & Improved
