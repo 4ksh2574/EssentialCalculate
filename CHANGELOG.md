@@ -1,5 +1,14 @@
 # Essential Calculate — Changelog
 
+## [1.0.4] — 2026-12-05
+
+Automated Android APK build release (v1.0.4).
+
+### Release
+- Version: 1.0.4
+- Tag: v1.0.4
+- Android versionCode: 10004
+
 ## [1.0.3] — 2026-12-05
 
 Automated Android APK build release (v1.0.3).
