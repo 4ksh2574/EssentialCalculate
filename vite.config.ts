@@ -17,10 +17,16 @@ export default defineConfig(() => {
         ? `/${repo}/`
         : '/';
 
+  const githubRepository =
+    process.env.VITE_GITHUB_REPOSITORY ||
+    process.env.GITHUB_REPOSITORY ||
+    '4ksh2574/EssentialCalculate';
+
   return {
     base,
     define: {
       __APP_VERSION__: JSON.stringify(appVersion),
+      __GITHUB_REPOSITORY__: JSON.stringify(githubRepository),
     },
     plugins: [
       react(),

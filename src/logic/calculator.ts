@@ -1,4 +1,13 @@
 import { AngleUnit } from '../types/calculator';
+import {
+  CONSTANT_VALUE_MAP,
+  combination,
+  hasEquationOrVariables,
+  isConstantToken,
+  isVariableToken,
+  permutation,
+  solveEquationTokens,
+} from './solver';
 
 export interface CalcState {
   tokens: string[];
@@ -7,6 +16,7 @@ export interface CalcState {
   committedExpression: string;
   committedTokens: string[];
   evaluatedResult: string | null;
+  solvedAnswers?: string[] | null;
   error: string | null;
   editingTokenIndex: number | null;
   editingFresh: boolean;
@@ -19,6 +29,7 @@ export const INITIAL_CALC_STATE: CalcState = {
   committedExpression: '',
   committedTokens: [],
   evaluatedResult: null,
+  solvedAnswers: null,
   error: null,
   editingTokenIndex: null,
   editingFresh: false,
@@ -32,7 +43,8 @@ export interface DisplayExpressionToken {
   isEditing: boolean;
 }
 
-const OPERATORS = new Set(['+', '-', '×', '÷', '^']);
+const OPERATORS = new Set(['+', '-', '×', '÷', '^', 'nPr', 'nCr']);
+const EQ_SEPARATORS = new Set(['=', ',']);
 const FUNC_TOKENS = new Set([
   'SIN(',
   'COS(',
@@ -49,8 +61,10 @@ const FUNC_TOKENS = new Set([
 
 function isEditableNumericToken(tok: string): boolean {
   if (!tok) return false;
-  if (OPERATORS.has(tok) || FUNC_TOKENS.has(tok) || tok === '(' || tok === ')') return false;
-  if (tok === 'π' || tok === 'e') return false;
+  if (OPERATORS.has(tok) || EQ_SEPARATORS.has(tok) || FUNC_TOKENS.has(tok) || tok === '(' || tok === ')') {
+    return false;
+  }
+  if (isConstantToken(tok) || isVariableToken(tok)) return false;
   const stripped = tok.replace(/[%!]/g, '');
   return stripped !== '' && stripped !== '-' && !Number.isNaN(Number(stripped));
 }
@@ -59,6 +73,9 @@ export function formatNumberString(raw: string): string {
   if (!raw) return '0';
   if (raw === 'Error' || raw === 'Infinity' || raw === '-Infinity' || raw === 'NaN') {
     return raw === 'Error' ? 'Error' : 'Undefined';
+  }
+  if (!/^-?\d+(?:\.\d+)?%?$/.test(raw)) {
+    return raw;
   }
 
   const hasPercent = raw.endsWith('%');
@@ -132,24 +149,20 @@ function tokenizeForEval(rawTokens: string[]): EvalToken[] {
       out.push({ type: 'op', value: tok });
     } else if (FUNC_TOKENS.has(tok)) {
       out.push({ type: 'func', value: tok.slice(0, -1) });
-    } else if (tok === 'π') {
-      out.push({ type: 'num', value: Math.PI });
-    } else if (tok === 'e') {
-      out.push({ type: 'num', value: Math.E });
+    } else if (isConstantToken(tok)) {
+      out.push({ type: 'num', value: CONSTANT_VALUE_MAP[tok] });
     } else if (tok === '%' || tok === '!') {
       out.push({ type: 'postfix', value: tok });
     } else {
-      // Number possibly ending with % or !
+      // Number or constant possibly ending with % or !
       let str = tok;
       const postfixes: ('%' | '!')[] = [];
       while (str.endsWith('%') || str.endsWith('!')) {
         postfixes.unshift(str.slice(-1) as '%' | '!');
         str = str.slice(0, -1);
       }
-      if (str === 'π') {
-        out.push({ type: 'num', value: Math.PI });
-      } else if (str === 'e') {
-        out.push({ type: 'num', value: Math.E });
+      if (isConstantToken(str)) {
+        out.push({ type: 'num', value: CONSTANT_VALUE_MAP[str] });
       } else if (str !== '' && str !== '-') {
         const num = Number(str);
         if (Number.isNaN(num)) return [];
@@ -214,12 +227,22 @@ export function evaluateTokens(rawTokens: string[], angleUnit: AngleUnit = 'DEG'
   }
 
   function parseTerm(): number {
-    let left = parsePower();
+    let left = parseCombinatorics();
     while (peek()?.type === 'op' && ((peek() as { value: string }).value === '×' || (peek() as { value: string }).value === '÷')) {
       const op = (consume() as { value: string }).value;
-      const right = parsePower();
+      const right = parseCombinatorics();
       if (op === '÷' && right === 0) return NaN;
       left = op === '×' ? left * right : left / right;
+    }
+    return left;
+  }
+
+  function parseCombinatorics(): number {
+    let left = parsePower();
+    while (peek()?.type === 'op' && ((peek() as { value: string }).value === 'nPr' || (peek() as { value: string }).value === 'nCr')) {
+      const op = (consume() as { value: string }).value;
+      const right = parsePower();
+      left = op === 'nPr' ? permutation(left, right) : combination(left, right);
     }
     return left;
   }
@@ -358,12 +381,14 @@ export function getDisplayParts(
   state: CalcState,
   angleUnit: AngleUnit,
   livePreviewOnTop: boolean,
+  preferredVar: string | null = null,
 ): {
   mainValue: string;
   isMutedZero: boolean;
   expressionTokens: DisplayExpressionToken[];
   previewResult: string | null;
   hasEditableExpression: boolean;
+  solvedAnswers: string[];
 } {
   if (state.error) {
     return {
@@ -382,6 +407,7 @@ export function getDisplayParts(
         : [],
       previewResult: null,
       hasEditableExpression: false,
+      solvedAnswers: [],
     };
   }
 
@@ -389,7 +415,7 @@ export function getDisplayParts(
     const exprParts: DisplayExpressionToken[] = [];
     for (let i = 0; i < state.committedTokens.length; i++) {
       const tok = state.committedTokens[i];
-      if (OPERATORS.has(tok)) {
+      if (OPERATORS.has(tok) || EQ_SEPARATORS.has(tok)) {
         exprParts.push({ text: tok, isAccent: true, isEditableNumber: false, tokenIndex: i, isEditing: false });
       } else if (tok.endsWith('%')) {
         const base = tok.slice(0, -1);
@@ -404,20 +430,23 @@ export function getDisplayParts(
       } else {
         exprParts.push({
           text: tok,
-          isAccent: false,
+          isAccent: isVariableToken(tok),
           isEditableNumber: isEditableNumericToken(tok),
           tokenIndex: i,
           isEditing: false,
         });
       }
     }
-    exprParts.push({ text: '=', isAccent: true, isEditableNumber: false, tokenIndex: null, isEditing: false });
+    if (!state.committedTokens.includes('=')) {
+      exprParts.push({ text: '=', isAccent: true, isEditableNumber: false, tokenIndex: null, isEditing: false });
+    }
     return {
       mainValue: state.evaluatedResult,
       isMutedZero: false,
       expressionTokens: exprParts,
       previewResult: null,
       hasEditableExpression: exprParts.some((t) => t.isEditableNumber),
+      solvedAnswers: state.solvedAnswers ?? [],
     };
   }
 
@@ -431,7 +460,7 @@ export function getDisplayParts(
       continue;
     }
     const isEditing = state.editingTokenIndex === i;
-    if (OPERATORS.has(tok)) {
+    if (OPERATORS.has(tok) || EQ_SEPARATORS.has(tok)) {
       exprTokens.push({ text: tok, isAccent: true, isEditableNumber: false, tokenIndex: i, isEditing: false });
     } else if (tok.endsWith('%')) {
       exprTokens.push({
@@ -445,7 +474,7 @@ export function getDisplayParts(
     } else {
       exprTokens.push({
         text: tok,
-        isAccent: false,
+        isAccent: isVariableToken(tok),
         isEditableNumber: isEditableNumericToken(tok),
         tokenIndex: i,
         isEditing,
@@ -465,13 +494,14 @@ export function getDisplayParts(
     isMutedZero = mainValue === '0';
   } else if (state.currentInput === '') {
     const lastTok = state.tokens[state.tokens.length - 1];
-    if (lastTok === ')') {
+    if (lastTok === ')' && !hasEquationOrVariables(state.tokens)) {
       const val = evaluateTokens(state.tokens, angleUnit);
       mainValue = val !== null && Number.isFinite(val) ? formatNumericResult(val) : '0';
     } else {
-      // Find last numeric token if an operator was just pressed (e.g., 175 × -> main stays 175)
-      const prevNum = [...state.tokens].reverse().find((t) => !OPERATORS.has(t) && !FUNC_TOKENS.has(t) && t !== '(');
-      if (OPERATORS.has(lastTok) && prevNum) {
+      const prevNum = [...state.tokens]
+        .reverse()
+        .find((t) => !OPERATORS.has(t) && !EQ_SEPARATORS.has(t) && !FUNC_TOKENS.has(t) && t !== '(');
+      if ((OPERATORS.has(lastTok) || EQ_SEPARATORS.has(lastTok)) && prevNum) {
         mainValue = prevNum;
       } else {
         mainValue = '0';
@@ -483,15 +513,24 @@ export function getDisplayParts(
   // Live preview
   let previewResult: string | null = null;
   if (livePreviewOnTop && exprTokens.length > 0) {
-    const evalRes = evaluateTokens(allTokens, angleUnit);
-    if (evalRes !== null && Number.isFinite(evalRes)) {
-      const formatted = formatNumericResult(evalRes);
-      // Show preview when there's an expression/function/percent or multiple tokens
-      const hasOperation =
-        allTokens.length > 1 ||
-        allTokens.some((t) => t.endsWith('%') || t.endsWith('!') || t === 'π' || t === 'e');
-      if (hasOperation) {
-        previewResult = formatted;
+    if (hasEquationOrVariables(allTokens)) {
+      const lastTok = allTokens[allTokens.length - 1];
+      if (lastTok !== '=' && lastTok !== ',') {
+        const solved = solveEquationTokens(allTokens, angleUnit, preferredVar);
+        if (solved.ok && solved.displayText && solved.displayText !== 'Error') {
+          previewResult = solved.displayText;
+        }
+      }
+    } else {
+      const evalRes = evaluateTokens(allTokens, angleUnit);
+      if (evalRes !== null && Number.isFinite(evalRes)) {
+        const formatted = formatNumericResult(evalRes);
+        const hasOperation =
+          allTokens.length > 1 ||
+          allTokens.some((t) => t.endsWith('%') || t.endsWith('!') || isConstantToken(t));
+        if (hasOperation) {
+          previewResult = formatted;
+        }
       }
     }
   }
@@ -502,6 +541,7 @@ export function getDisplayParts(
     expressionTokens: exprTokens,
     previewResult,
     hasEditableExpression: exprTokens.some((t) => t.isEditableNumber),
+    solvedAnswers: [],
   };
 }
 
@@ -549,7 +589,12 @@ export function inputDigit(state: CalcState, digit: string): CalcState {
   }
 
   let curr = state.currentInput;
-  if (curr.endsWith('%') || curr.endsWith('!') || curr === 'π' || curr === 'e') {
+  if (
+    curr.endsWith('%') ||
+    curr.endsWith('!') ||
+    isConstantToken(curr) ||
+    isVariableToken(curr)
+  ) {
     return {
       ...state,
       tokens: [...state.tokens, curr, '×'],
@@ -711,11 +756,22 @@ export function inputBackspace(state: CalcState): CalcState {
   if (state.tokens.length > 0) {
     const tokens = [...state.tokens];
     const last = tokens.pop()!;
-    if (!OPERATORS.has(last) && !FUNC_TOKENS.has(last) && last !== '(' && last !== ')') {
+    if (
+      !OPERATORS.has(last) &&
+      !EQ_SEPARATORS.has(last) &&
+      !FUNC_TOKENS.has(last) &&
+      last !== '(' &&
+      last !== ')'
+    ) {
       return {
         ...state,
         tokens,
-        currentInput: last.slice(0, -1) || (tokens.length === 0 ? '0' : ''),
+        currentInput:
+          isConstantToken(last) || isVariableToken(last)
+            ? tokens.length === 0
+              ? '0'
+              : ''
+            : last.slice(0, -1) || (tokens.length === 0 ? '0' : ''),
       };
     }
     return {
@@ -725,6 +781,76 @@ export function inputBackspace(state: CalcState): CalcState {
     };
   }
   return INITIAL_CALC_STATE;
+}
+
+export function inputVariableOrConstant(state: CalcState, symbol: string): CalcState {
+  if (symbol === '=' || symbol === ',') {
+    if (state.error) return INITIAL_CALC_STATE;
+    const base =
+      state.justEvaluated && state.evaluatedResult !== null
+        ? {
+            ...INITIAL_CALC_STATE,
+            tokens: [state.evaluatedResult],
+            currentInput: '',
+          }
+        : state.editingTokenIndex !== null
+          ? {
+              ...state,
+              currentInput: '',
+              editingTokenIndex: null,
+              editingFresh: false,
+            }
+          : state;
+
+    const tokens = [...base.tokens];
+    if (base.currentInput !== '') {
+      tokens.push(base.currentInput);
+    }
+    if (tokens.length === 0) {
+      return state;
+    }
+    const last = tokens[tokens.length - 1];
+    if (OPERATORS.has(last) || last === '(' || FUNC_TOKENS.has(last)) {
+      return state;
+    }
+    // Avoid duplicate '=' in the same equation segment or consecutive ','
+    if (symbol === ',') {
+      if (last === ',' || last === '=') return state;
+      tokens.push(',');
+      return { ...base, tokens, currentInput: '' };
+    }
+    const lastCommaIdx = tokens.lastIndexOf(',');
+    const lastEqIdx = tokens.lastIndexOf('=');
+    if (lastEqIdx > lastCommaIdx) {
+      return state;
+    }
+    tokens.push('=');
+    return { ...base, tokens, currentInput: '' };
+  }
+
+  let base = state;
+  if (state.justEvaluated || state.error) {
+    base = INITIAL_CALC_STATE;
+  } else if (state.editingTokenIndex !== null) {
+    base = {
+      ...state,
+      currentInput: '',
+      editingTokenIndex: null,
+      editingFresh: false,
+    };
+  }
+
+  const tokens = [...base.tokens];
+  if (base.currentInput !== '' && !(tokens.length === 0 && base.currentInput === '0')) {
+    tokens.push(base.currentInput, '×');
+  } else if (tokens.length > 0 && tokens[tokens.length - 1] === ')') {
+    tokens.push('×');
+  }
+  return {
+    ...base,
+    tokens,
+    currentInput: symbol,
+  };
 }
 
 export function inputScientific(state: CalcState, key: string): CalcState {
@@ -737,8 +863,8 @@ export function inputScientific(state: CalcState, key: string): CalcState {
       editingFresh: false,
     };
   } else if (state.justEvaluated || state.error) {
-    if (key === 'x^y' && state.evaluatedResult) {
-      return inputOperator(state, '^');
+    if ((key === 'x^y' || key === 'nPr' || key === 'nCr') && state.evaluatedResult) {
+      return inputOperator(state, key === 'x^y' ? '^' : key);
     }
     if (key === '!' && state.evaluatedResult) {
       return {
@@ -752,6 +878,9 @@ export function inputScientific(state: CalcState, key: string): CalcState {
   if (key === 'x^y') {
     return inputOperator(base, '^');
   }
+  if (key === 'nPr' || key === 'nCr') {
+    return inputOperator(base, key);
+  }
 
   if (key === '!') {
     const curr = base.currentInput || '0';
@@ -762,22 +891,16 @@ export function inputScientific(state: CalcState, key: string): CalcState {
     };
   }
 
-  if (key === 'π' || key === 'e') {
-    const tokens = [...base.tokens];
-    if (base.currentInput !== '' && !(tokens.length === 0 && base.currentInput === '0')) {
-      tokens.push(base.currentInput, '×');
-    }
-    return {
-      ...base,
-      tokens,
-      currentInput: key,
-    };
+  if (isConstantToken(key) || isVariableToken(key)) {
+    return inputVariableOrConstant(base, key);
   }
 
   if (key === '(') {
     const tokens = [...base.tokens];
     if (base.currentInput !== '' && !(tokens.length === 0 && base.currentInput === '0')) {
       tokens.push(base.currentInput, '×');
+    } else if (tokens.length > 0 && tokens[tokens.length - 1] === ')') {
+      tokens.push('×');
     }
     tokens.push('(');
     return {
@@ -805,6 +928,8 @@ export function inputScientific(state: CalcState, key: string): CalcState {
   const tokens = [...base.tokens];
   if (base.currentInput !== '' && !(tokens.length === 0 && base.currentInput === '0')) {
     tokens.push(base.currentInput, '×');
+  } else if (tokens.length > 0 && tokens[tokens.length - 1] === ')') {
+    tokens.push('×');
   }
   tokens.push(funcTok);
   return {
@@ -817,6 +942,7 @@ export function inputScientific(state: CalcState, key: string): CalcState {
 export function evaluateEquals(
   state: CalcState,
   angleUnit: AngleUnit = 'DEG',
+  preferredVar: string | null = null,
 ): { nextState: CalcState; historyEntry: { expression: string; result: string } | null } {
   if (state.justEvaluated || state.error) {
     return { nextState: state, historyEntry: null };
@@ -827,9 +953,43 @@ export function evaluateEquals(
     return { nextState: state, historyEntry: null };
   }
 
-  // Clean committed tokens for history and tap-to-edit
   const committedTokens = cleanTokensForDisplay(tokens);
   const exprStr = formatExpressionForHistory(tokens);
+
+  if (hasEquationOrVariables(tokens)) {
+    const solved = solveEquationTokens(tokens, angleUnit, preferredVar);
+    if (!solved.ok) {
+      return {
+        nextState: {
+          ...INITIAL_CALC_STATE,
+          committedExpression: exprStr,
+          committedTokens,
+          error: 'Error',
+        },
+        historyEntry: null,
+      };
+    }
+
+    return {
+      nextState: {
+        tokens: [],
+        currentInput: solved.displayText,
+        justEvaluated: true,
+        committedExpression: solved.expressionText || exprStr,
+        committedTokens,
+        evaluatedResult: solved.displayText,
+        solvedAnswers: solved.answers,
+        error: null,
+        editingTokenIndex: null,
+        editingFresh: false,
+      },
+      historyEntry: {
+        expression: solved.expressionText || exprStr,
+        result: solved.displayText,
+      },
+    };
+  }
+
   const res = evaluateTokens(tokens, angleUnit);
   if (res === null || !Number.isFinite(res)) {
     return {
@@ -852,6 +1012,7 @@ export function evaluateEquals(
       committedExpression: exprStr,
       committedTokens,
       evaluatedResult: formatted,
+      solvedAnswers: null,
       error: null,
       editingTokenIndex: null,
       editingFresh: false,

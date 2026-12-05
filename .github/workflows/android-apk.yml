@@ -61,6 +61,7 @@ jobs:
         run: npm run build
         env:
           CAPACITOR_BUILD: "true"
+          VITE_GITHUB_REPOSITORY: ${{ github.repository }}
 
       - name: Generate high-resolution launcher icon
         run: |
@@ -75,15 +76,39 @@ jobs:
       - name: Sync Android project
         run: npx cap sync android
 
-      - name: Configure Android version & sticky-immersive fullscreen
+      - name: Prepare persistent APK signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_TYPE: ${{ secrets.ANDROID_KEYSTORE_TYPE }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/persistent-signing.keystore
+            echo "SIGNING_MODE=custom" >> "$GITHUB_ENV"
+            if [ -n "$ANDROID_KEYSTORE_TYPE" ]; then
+              echo "SIGNING_STORE_TYPE=$ANDROID_KEYSTORE_TYPE" >> "$GITHUB_ENV"
+            fi
+          else
+            cp .github/signing/ci-debug.p12 android/app/persistent-signing.keystore
+            echo "SIGNING_MODE=ci-debug" >> "$GITHUB_ENV"
+            echo "SIGNING_STORE_TYPE=PKCS12" >> "$GITHUB_ENV"
+          fi
+
+      - name: Configure Android version, persistent signing & immersive fullscreen
         env:
           APP_VERSION: ${{ steps.bump.outputs.version }}
           ANDROID_VERSION_CODE: ${{ steps.bump.outputs.version_code }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: node scripts/configure-android.mjs
 
-      - name: Build debug APK
+      - name: Build consistently signed APK
         working-directory: android
         run: chmod +x gradlew && ./gradlew assembleDebug
+
+      - name: Verify APK signing certificate fingerprint
+        run: |
+          keytool -printcert -jarfile android/app/build/outputs/apk/debug/app-debug.apk || true
 
       - name: Rename APK for release
         run: cp android/app/build/outputs/apk/debug/app-debug.apk "EssentialCalculate-${{ steps.bump.outputs.tag }}.apk"

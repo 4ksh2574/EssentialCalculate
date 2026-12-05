@@ -194,23 +194,34 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
       : '';
 
   if (!isSymbolic) {
-    const wordSize = Math.min(Math.round(targetHeight * 0.76), Math.floor(maxWidth / Math.max(1, charCount * 0.56)));
+    const effectiveChars = Math.max(1, Math.min(charCount, 18));
+    const wordSize = Math.max(
+      20,
+      Math.min(
+        Math.round(targetHeight * 0.82),
+        Math.floor(maxWidth / (effectiveChars * 0.52)),
+      ),
+    );
+    const shouldWrap = charCount > 18;
+    const shadowOffset = wordSize < 42 ? '2px 2.5px 0px' : '3px 4px 0px';
     return (
       <div
-        className={`flex items-center justify-center select-none overflow-hidden whitespace-nowrap ${className}`}
-        style={{ height: containerH }}
+        className={`flex items-center justify-center select-none overflow-hidden px-2 ${
+          shouldWrap ? 'whitespace-normal' : 'whitespace-nowrap'
+        } ${className}`}
+        style={{ minHeight: containerH, maxWidth: maxWidth + 24 }}
       >
         <span
           key={impactKey}
-          className={`tabular-nums font-bold tracking-tight leading-none inline-block text-center ${impactClass}`}
+          className={`tabular-nums font-bold tracking-tight leading-tight inline-block text-center break-words ${impactClass}`}
           style={{
             fontFamily,
             fontSize: `${wordSize}px`,
             color: skin.isBlueprint ? 'transparent' : fillColor,
             WebkitTextStroke: skin.isBlueprint
-              ? `1.8px ${colorOverride ?? (isMuted ? 'rgba(255,255,255,0.4)' : '#FFFFFF')}`
+              ? `${wordSize < 42 ? 1.3 : 1.8}px ${colorOverride ?? (isMuted ? 'rgba(255,255,255,0.4)' : '#FFFFFF')}`
               : undefined,
-            textShadow: show3DShadow && !isMuted ? `3px 4px 0px ${skin.shadowDot}` : undefined,
+            textShadow: show3DShadow && !isMuted ? `${shadowOffset} ${skin.shadowDot}` : undefined,
           }}
         >
           {value}

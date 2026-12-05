@@ -72,6 +72,8 @@ export interface SettingsState {
   liteEffectsMode: boolean;
   angleUnit: AngleUnit;
   unlockedItems: string[];
+  autoCheckUpdates: boolean;
+  githubRepo: string;
 }
 
 export interface TipsState {

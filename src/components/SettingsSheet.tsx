@@ -3,11 +3,13 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   Check,
   ChevronRight,
+  Download,
   Eye,
   Grid2x2,
   Lightbulb,
   Maximize,
   PlayCircle,
+  RefreshCw,
   Sigma,
   Sparkles,
   Star,
@@ -41,6 +43,11 @@ interface SettingsSheetProps {
   onAddQuickTile: () => void;
   onOpenWidgets: () => void;
   onOpenRate: () => void;
+  updateChecking: boolean;
+  updateStatusText: string;
+  hasAvailableUpdate: boolean;
+  onCheckUpdates: () => void;
+  onOpenUpdateModal: () => void;
 }
 
 const SOUND_PROFILES_LIST: SoundProfile[] = [
@@ -71,6 +78,11 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
   onAddQuickTile,
   onOpenWidgets,
   onOpenRate,
+  updateChecking,
+  updateStatusText,
+  hasAvailableUpdate,
+  onCheckUpdates,
+  onOpenUpdateModal,
 }) => {
   return (
     <AnimatePresence>
@@ -513,6 +525,39 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                 </div>
               </div>
 
+              {/* UPDATES SECTION */}
+              <SectionLabel label="UPDATES" color={skin.inkMuted} />
+              <div
+                className="rounded-2xl p-4 mb-5 flex flex-col gap-3.5"
+                style={{ backgroundColor: skin.cardBg }}
+              >
+                <ToggleRow
+                  icon={<RefreshCw className={`w-4 h-4 ${updateChecking ? 'animate-spin' : ''}`} />}
+                  title="AUTO-CHECK UPDATES"
+                  subtitle="Notify when a newer release is available"
+                  checked={settings.autoCheckUpdates}
+                  onChange={(v) => onUpdateSettings({ autoCheckUpdates: v })}
+                  skin={skin}
+                />
+
+                <ActionRow
+                  icon={<Download className="w-4 h-4" />}
+                  title="CHECK FOR UPDATES"
+                  subtitle={updateStatusText}
+                  actionLabel={
+                    updateChecking ? 'CHECKING...' : hasAvailableUpdate ? 'DOWNLOAD' : 'CHECK'
+                  }
+                  onAction={
+                    updateChecking
+                      ? () => {}
+                      : hasAvailableUpdate
+                        ? onOpenUpdateModal
+                        : onCheckUpdates
+                  }
+                  skin={skin}
+                />
+              </div>
+
               {/* ABOUT SECTION */}
               <SectionLabel label="ABOUT" color={skin.inkMuted} />
               <div
@@ -552,59 +597,67 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   HANDCRAFTED BY
                 </span>
                 {/* User Signature SVG */}
-                <svg
-                  width="156"
-                  height="46"
-                  viewBox="0 0 168 56"
-                  fill="none"
-                  aria-label="Handcrafted signature"
+                <a
+                  href="https://essential.oneapp.dev"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Creator signature — open essential.oneapp.dev"
+                  className="inline-flex items-center justify-center rounded-xl px-2 py-0.5 transition-transform active:scale-95 hover:opacity-80 cursor-pointer"
                 >
-                  {/* Initial A diagonal + lower sweeping loop */}
-                  <path
-                    d="M17 41L33 21C35 24 35 28 34 31"
-                    stroke={skin.ink}
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    opacity="0.86"
-                  />
-                  {/* Sweeping horizontal crossbar */}
-                  <path
-                    d="M10 29C22 28 32 25 36 29C44 28 53 27 63 27"
-                    stroke={skin.ink}
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    opacity="0.86"
-                  />
-                  {/* Lower oval loop under A */}
-                  <path
-                    d="M23 32C35 33 49 36 50 41C51 46 37 49 25 48C19 47 20 40 27 36C31 34 36 33 42 33"
-                    stroke={skin.ink}
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    opacity="0.86"
-                  />
-                  {/* Tall slanted stroke */}
-                  <path
-                    d="M46 42L62 16"
-                    stroke={skin.ink}
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    opacity="0.86"
-                  />
-                  {/* Cursive trailing letters + long horizontal tail */}
-                  <path
-                    d="M60 36C63 32 66 28 67 29C68 30 65 35 66 36C68 37 72 29 75 30C77 31 74 35 76 35C79 35 83 30 85 31C87 32 86 35 89 34C92 33 94 29 97 30C99 31 99 34 102 33C105 32 108 29 111 29C113 29 110 33 114 32C123 31 139 29 156 27"
-                    stroke={skin.ink}
-                    strokeWidth="1.45"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    opacity="0.86"
-                  />
-                </svg>
+                  <svg
+                    width="156"
+                    height="46"
+                    viewBox="0 0 168 56"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    {/* Initial A diagonal + lower sweeping loop */}
+                    <path
+                      d="M17 41L33 21C35 24 35 28 34 31"
+                      stroke={skin.ink}
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      opacity="0.86"
+                    />
+                    {/* Sweeping horizontal crossbar */}
+                    <path
+                      d="M10 29C22 28 32 25 36 29C44 28 53 27 63 27"
+                      stroke={skin.ink}
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      opacity="0.86"
+                    />
+                    {/* Lower oval loop under A */}
+                    <path
+                      d="M23 32C35 33 49 36 50 41C51 46 37 49 25 48C19 47 20 40 27 36C31 34 36 33 42 33"
+                      stroke={skin.ink}
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      opacity="0.86"
+                    />
+                    {/* Tall slanted stroke */}
+                    <path
+                      d="M46 42L62 16"
+                      stroke={skin.ink}
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      opacity="0.86"
+                    />
+                    {/* Cursive trailing letters + long horizontal tail */}
+                    <path
+                      d="M60 36C63 32 66 28 67 29C68 30 65 35 66 36C68 37 72 29 75 30C77 31 74 35 76 35C79 35 83 30 85 31C87 32 86 35 89 34C92 33 94 29 97 30C99 31 99 34 102 33C105 32 108 29 111 29C113 29 110 33 114 32C123 31 139 29 156 27"
+                      stroke={skin.ink}
+                      strokeWidth="1.45"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      opacity="0.86"
+                    />
+                  </svg>
+                </a>
                 <span
                   className="text-[10px] font-semibold tracking-[0.16em] uppercase"
                   style={{ color: skin.inkMuted }}

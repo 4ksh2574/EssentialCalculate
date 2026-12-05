@@ -19,6 +19,7 @@ import {
   inputPercent,
   inputScientific,
   inputToggleSign,
+  inputVariableOrConstant,
   selectExpressionToken,
 } from './logic/calculator';
 import { playCalcSound, SoundKind, triggerHaptic } from './utils/sound';
@@ -48,12 +49,27 @@ import {
   RateModal,
   WidgetsModal,
 } from './components/WidgetsAndRateModals';
+import { UpdateNotifierModal } from './components/UpdateNotifierModal';
+import {
+  UpdateCheckResult,
+  UpdateReleaseInfo,
+  checkForAppUpdate,
+  triggerDirectDownload,
+} from './logic/updates';
 
 const STORAGE_SETTINGS_KEY = 'essential_calc_settings_v3';
 const PREV_SETTINGS_KEY = 'essential_calc_settings_v2';
 const LEGACY_SETTINGS_KEY = 'essential_calc_settings_v1';
 const STORAGE_HISTORY_KEY = 'essential_calc_history_v1';
 const STORAGE_TIPS_KEY = 'essential_calc_tips_v1';
+
+const STORAGE_UPDATE_LAST_CHECK_KEY = 'essential_calc_last_update_check_v1';
+const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.2';
+const DEFAULT_GITHUB_REPO =
+  typeof __GITHUB_REPOSITORY__ !== 'undefined' && __GITHUB_REPOSITORY__.trim()
+    ? __GITHUB_REPOSITORY__.trim()
+    : '4ksh2574/EssentialCalculate';
 
 const DEFAULT_SETTINGS: SettingsState = {
   skin: 'newsprint',
@@ -72,6 +88,8 @@ const DEFAULT_SETTINGS: SettingsState = {
   liteEffectsMode: false,
   angleUnit: 'DEG',
   unlockedItems: [],
+  autoCheckUpdates: true,
+  githubRepo: DEFAULT_GITHUB_REPO,
 };
 
 const SEED_HISTORY: HistoryItem[] = [
@@ -113,6 +131,9 @@ export default function App() {
     if (initialLaunchMode?.skinOverride) {
       merged.skin = initialLaunchMode.skinOverride;
     }
+    if (!merged.githubRepo?.trim()) {
+      merged.githubRepo = DEFAULT_GITHUB_REPO;
+    }
     return merged;
   });
 
@@ -141,6 +162,8 @@ export default function App() {
     initialLaunchMode?.initialScreen ?? 'calculator',
   );
   const [sciOpen, setSciOpen] = useState(false);
+  const [varsOpen, setVarsOpen] = useState(false);
+  const [solveTargetVar, setSolveTargetVar] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [widgetsOpen, setWidgetsOpen] = useState(false);
@@ -152,6 +175,10 @@ export default function App() {
   const [dunesdayView, setDunesdayView] = useState<DunesdayModalView>('hub');
   const [previewSkinId, setPreviewSkinId] = useState<'reckoning' | 'mirage' | null>(null);
   const [rateOpen, setRateOpen] = useState(false);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [lastUpdateResult, setLastUpdateResult] = useState<UpdateCheckResult | null>(null);
+  const [availableRelease, setAvailableRelease] = useState<UpdateReleaseInfo | null>(null);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [clipboardCache, setClipboardCache] = useState<string>('175');
 
@@ -287,6 +314,87 @@ export default function App() {
     ],
   );
 
+  const runUpdateCheck = useCallback(
+    async (manual: boolean) => {
+      setUpdateChecking(true);
+      const result = await checkForAppUpdate({
+        currentVersion: APP_VERSION,
+        repoInput: DEFAULT_GITHUB_REPO,
+      });
+      setUpdateChecking(false);
+      setLastUpdateResult(result);
+
+      try {
+        localStorage.setItem(STORAGE_UPDATE_LAST_CHECK_KEY, String(result.checkedAt));
+      } catch {
+        // Ignore storage errors
+      }
+
+      if (result.status === 'update-available') {
+        setAvailableRelease(result.release);
+        setUpdateModalOpen(true);
+        if (manual) {
+          feedback('toggle');
+        }
+        return;
+      }
+
+      setAvailableRelease(null);
+      if (manual) {
+        if (result.status === 'up-to-date') {
+          showToast(`UP TO DATE (v${result.currentVersion})`);
+        } else {
+          showToast(result.message.toUpperCase());
+        }
+      }
+    },
+    [feedback, showToast],
+  );
+
+  const hasAutoCheckedRef = useRef(false);
+
+  // Automatic throttled background update check on startup when enabled
+  useEffect(() => {
+    if (hasAutoCheckedRef.current) return;
+    if (!settings.autoCheckUpdates) return;
+
+    let lastCheck = 0;
+    try {
+      lastCheck = Number(localStorage.getItem(STORAGE_UPDATE_LAST_CHECK_KEY) || '0');
+    } catch {
+      lastCheck = 0;
+    }
+
+    if (Date.now() - lastCheck < AUTO_CHECK_INTERVAL_MS) {
+      hasAutoCheckedRef.current = true;
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      hasAutoCheckedRef.current = true;
+      void runUpdateCheck(false);
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [settings.autoCheckUpdates, runUpdateCheck]);
+
+  const handleConfirmUpdateDownload = useCallback(
+    (release: UpdateReleaseInfo) => {
+      feedback('equals');
+      const started = triggerDirectDownload(release.downloadUrl, release.assetName);
+      setUpdateModalOpen(false);
+      if (started) {
+        showToast(
+          release.isDirectApk
+            ? `DOWNLOADING ${release.assetName || release.tag}...`
+            : `DOWNLOADING ${release.tag}...`,
+        );
+      } else {
+        showToast('INVALID DOWNLOAD URL');
+      }
+    },
+    [feedback, showToast],
+  );
+
   const applySkinWithThemeAudio = useCallback(
     (skinId: SkinId, replayIntro = false) => {
       const themeSound = getSkinSoundProfile(skinId);
@@ -368,7 +476,7 @@ export default function App() {
   const handleEquals = useCallback(() => {
     feedback('equals');
     const prev = calcStateRef.current;
-    const { nextState, historyEntry } = evaluateEquals(prev, settings.angleUnit);
+    const { nextState, historyEntry } = evaluateEquals(prev, settings.angleUnit, solveTargetVar);
     if (nextState !== prev) {
       setCalcState(nextState);
       setEvaluateTick((t) => t + 1);
@@ -384,12 +492,39 @@ export default function App() {
         ]);
       }
     }
-  }, [feedback, settings.angleUnit]);
+  }, [feedback, settings.angleUnit, solveTargetVar]);
 
   const handleScientific = useCallback(
     (key: string) => {
       feedback('operator');
       setCalcState((prev) => inputScientific(prev, key));
+    },
+    [feedback],
+  );
+
+  const handleVariableOrConstant = useCallback(
+    (symbol: string) => {
+      feedback('operator');
+      const prev = calcStateRef.current;
+      const isFresh = prev.justEvaluated || prev.error !== null;
+      setCalcState((curr) => inputVariableOrConstant(curr, symbol));
+      if (isFresh && symbol !== '=' && symbol !== ',') {
+        setReplaceTick((t) => t + 1);
+      }
+    },
+    [feedback],
+  );
+
+  const handleCycleSolveTargetVar = useCallback(
+    (varsInExpr: string[]) => {
+      feedback('toggle');
+      const pool = varsInExpr.length > 0 ? varsInExpr : ['x', 'y', 'z', 'a', 'b', 'c', 't', 'θ'];
+      setSolveTargetVar((curr) => {
+        if (curr === null) return pool[0];
+        const idx = pool.indexOf(curr);
+        if (idx === -1 || idx === pool.length - 1) return null;
+        return pool[idx + 1];
+      });
     },
     [feedback],
   );
@@ -461,7 +596,8 @@ export default function App() {
         quickTileModalOpen ||
         quickTileOverlayOpen ||
         dunesdayOpen ||
-        rateOpen
+        rateOpen ||
+        updateModalOpen
       ) {
         return;
       }
@@ -495,9 +631,12 @@ export default function App() {
       } else if (k === 'Escape' || k.toLowerCase() === 'c') {
         e.preventDefault();
         handleClear();
-      } else if (k === '(' || k === ')') {
+      } else if (k === '(' || k === ')' || k === '^') {
         e.preventDefault();
-        handleScientific(k);
+        handleScientific(k === '^' ? 'x^y' : k);
+      } else if (k === ',' || k === 'x' || k === 'y' || k === 'z' || k === 'a' || k === 'b' || k === 't') {
+        e.preventDefault();
+        handleVariableOrConstant(k);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -511,6 +650,7 @@ export default function App() {
     quickTileOverlayOpen,
     dunesdayOpen,
     rateOpen,
+    updateModalOpen,
     handleDigit,
     handleOperator,
     handlePercent,
@@ -518,6 +658,7 @@ export default function App() {
     handleBackspace,
     handleClear,
     handleScientific,
+    handleVariableOrConstant,
   ]);
 
   const lastAnswer =
@@ -558,6 +699,8 @@ export default function App() {
             tips={tips}
             showLaunchIntro={showLaunchIntro}
             sciOpen={sciOpen}
+            varsOpen={varsOpen}
+            solveTargetVar={solveTargetVar}
             evaluateTick={evaluateTick}
             clearTick={clearTick}
             replaceTick={replaceTick}
@@ -585,6 +728,11 @@ export default function App() {
               feedback('toggle');
               setSciOpen((v) => !v);
             }}
+            onToggleVars={() => {
+              feedback('toggle');
+              setVarsOpen((v) => !v);
+            }}
+            onCycleSolveTargetVar={handleCycleSolveTargetVar}
             onOpenHistory={() => {
               feedback('toggle');
               setHistoryOpen(true);
@@ -612,6 +760,7 @@ export default function App() {
             onClear={handleClear}
             onEquals={handleEquals}
             onScientific={handleScientific}
+            onVariableOrConstant={handleVariableOrConstant}
             onSelectExpressionToken={handleSelectExpressionToken}
             onPasteNumber={handlePasteNumber}
             onCopyAnswer={handleCopyAnswer}
@@ -790,6 +939,30 @@ export default function App() {
             feedback('toggle');
             setRateOpen(true);
           }}
+          updateChecking={updateChecking}
+          updateStatusText={
+            updateChecking
+              ? `Checking v${APP_VERSION}...`
+              : availableRelease
+                ? `Update ${availableRelease.tag} ready to download`
+                : lastUpdateResult?.status === 'up-to-date'
+                  ? `v${APP_VERSION} • Up to date`
+                  : lastUpdateResult &&
+                      (lastUpdateResult.status === 'error' ||
+                        lastUpdateResult.status === 'no-releases' ||
+                        lastUpdateResult.status === 'no-repo')
+                    ? lastUpdateResult.message
+                    : `Installed v${APP_VERSION}`
+          }
+          hasAvailableUpdate={Boolean(availableRelease)}
+          onCheckUpdates={() => {
+            feedback('toggle');
+            void runUpdateCheck(true);
+          }}
+          onOpenUpdateModal={() => {
+            feedback('toggle');
+            setUpdateModalOpen(true);
+          }}
         />
 
         {/* Dunesday / Reckoning / Mirage Interactive Showcase Modal */}
@@ -865,6 +1038,14 @@ export default function App() {
             feedback('equals');
             showToast(`THANKS FOR THE ${stars}-STAR RATING!`);
           }}
+        />
+        <UpdateNotifierModal
+          open={updateModalOpen}
+          onClose={() => setUpdateModalOpen(false)}
+          skin={skin}
+          currentVersion={APP_VERSION}
+          release={availableRelease}
+          onConfirmDownload={handleConfirmUpdateDownload}
         />
 
         {/* Bottom Snackbar Toast */}

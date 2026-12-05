@@ -1,13 +1,20 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Clock, SlidersHorizontal, X, ArrowLeftRight } from 'lucide-react';
+import { Clock, SlidersHorizontal, X, ArrowLeftRight, LineChart } from 'lucide-react';
 import {
   SettingsState,
   SkinTheme,
   TipsState,
 } from '../types/calculator';
 import { CalcState, formatNumberString, getDisplayParts } from '../logic/calculator';
+import { buildGraphModel } from '../logic/graphing';
+import {
+  EQUATION_VARIABLES,
+  MATH_CONSTANTS,
+  extractVariablesFromTokens,
+} from '../logic/solver';
 import { DotMatrixDisplay } from './DotMatrixDisplay';
+import { EquationGraphPanel } from './EquationGraphPanel';
 import {
   MirageDunesOverlay,
   MirageSandwormArt,
@@ -23,6 +30,8 @@ interface CalculatorViewProps {
   tips: TipsState;
   showLaunchIntro: boolean;
   sciOpen: boolean;
+  varsOpen: boolean;
+  solveTargetVar: string | null;
   evaluateTick: number;
   clearTick: number;
   replaceTick: number;
@@ -31,6 +40,8 @@ interface CalculatorViewProps {
   onExitPreview?: () => void;
   onSecretSceneReveal?: () => void;
   onToggleSci: () => void;
+  onToggleVars: () => void;
+  onCycleSolveTargetVar: (varsInExpr: string[]) => void;
   onOpenHistory: () => void;
   onOpenConverter: () => void;
   onOpenSettings: () => void;
@@ -43,6 +54,7 @@ interface CalculatorViewProps {
   onClear: () => void;
   onEquals: () => void;
   onScientific: (key: string) => void;
+  onVariableOrConstant: (symbol: string) => void;
   onSelectExpressionToken: (tokenIndex: number) => void;
   onPasteNumber: () => void;
   onCopyAnswer: (val: string) => void;
@@ -93,6 +105,8 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   tips,
   showLaunchIntro,
   sciOpen,
+  varsOpen,
+  solveTargetVar,
   evaluateTick,
   clearTick,
   replaceTick,
@@ -101,6 +115,8 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   onExitPreview,
   onSecretSceneReveal,
   onToggleSci,
+  onToggleVars,
+  onCycleSolveTargetVar,
   onOpenHistory,
   onOpenConverter,
   onOpenSettings,
@@ -113,6 +129,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   onClear,
   onEquals,
   onScientific,
+  onVariableOrConstant,
   onSelectExpressionToken,
   onPasteNumber,
   onCopyAnswer,
@@ -125,6 +142,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   const [clearPulse, setClearPulse] = useState(false);
   const [burstEvent, setBurstEvent] = useState<BurstEvent | null>(null);
   const [secretActive, setSecretActive] = useState(false);
+  const [graphVisible, setGraphVisible] = useState(true);
 
   const pasteTimerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
@@ -135,7 +153,27 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   const prevEvalTickRef = useRef(evaluateTick);
   const prevClearTickRef = useRef(clearTick);
 
-  const display = getDisplayParts(calcState, settings.angleUnit, settings.livePreviewOnTop);
+  const activeExprTokens = useMemo(
+    () =>
+      calcState.justEvaluated
+        ? calcState.committedTokens
+        : [...calcState.tokens, ...(calcState.currentInput ? [calcState.currentInput] : [])],
+    [calcState.justEvaluated, calcState.committedTokens, calcState.tokens, calcState.currentInput],
+  );
+  const varsInExpr = useMemo(() => extractVariablesFromTokens(activeExprTokens), [activeExprTokens]);
+
+  const graphModel = useMemo(
+    () => buildGraphModel(activeExprTokens, settings.angleUnit, solveTargetVar),
+    [activeExprTokens, settings.angleUnit, solveTargetVar],
+  );
+  const showGraph = Boolean(graphModel?.plottable && graphVisible);
+
+  const display = getDisplayParts(
+    calcState,
+    settings.angleUnit,
+    settings.livePreviewOnTop,
+    solveTargetVar,
+  );
   const formattedMain =
     display.mainValue === 'Error' ? 'Error' : formatNumberString(display.mainValue);
 
@@ -168,6 +206,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
       prevClearTickRef.current = clearTick;
       if (clearTick > 0) {
         triggerBurst('clear');
+        setGraphVisible(true);
       }
     }
   }, [clearTick]);
@@ -290,6 +329,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
     !showLaunchIntro;
 
   const showEditOperandTip =
+    !showGraph &&
     !tips.editOperandTipDismissed &&
     calcState.justEvaluated &&
     calcState.committedTokens.length > 1 &&
@@ -298,6 +338,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
     display.mainValue !== 'Error';
 
   const showCopyTip =
+    !showGraph &&
     !showEditOperandTip &&
     !tips.copyTipDismissed &&
     calcState.justEvaluated &&
@@ -333,7 +374,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
     >
       {radialBackdrop && (
         <div
-          className="pointer-events-none absolute inset-0"
+          className="pointer-events-none absolute inset-0 z-0"
           style={{ backgroundImage: radialBackdrop }}
           aria-hidden="true"
         />
@@ -406,6 +447,20 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                   </motion.button>
                 )}
               </AnimatePresence>
+
+              <button
+                type="button"
+                onClick={onToggleVars}
+                aria-label="Variables and constants"
+                aria-expanded={varsOpen}
+                className="w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-200 active:scale-90 cursor-pointer font-bold italic text-[17px]"
+                style={{
+                  backgroundColor: varsOpen ? skin.accent : 'transparent',
+                  color: varsOpen ? skin.accentText : skin.inkMuted,
+                }}
+              >
+                x
+              </button>
             </div>
 
             <div className="flex items-center gap-1">
@@ -443,7 +498,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
       </header>
 
       {/* Display Area */}
-      <div className="relative flex-1 min-h-[140px] flex flex-col items-center justify-center px-5">
+      <div className="relative flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col items-center px-5">
         {/* Theme Live Environments: Reckoning Clock Dial & Mirage Shifting Dunes */}
         {isReckoning && <ReckoningClockOverlay liteEffectsMode={settings.liteEffectsMode} />}
         {isMirage && <MirageDunesOverlay />}
@@ -514,7 +569,8 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
           )}
         </AnimatePresence>
 
-        {/* Top Expression Line (Interactive animated tokens + Live Preview + Paste) */}
+        {/* Top Expression Line + Display + Graph Wrapper */}
+        <div className="my-auto w-full flex flex-col items-center justify-center py-1">
         <div
           onPointerDown={startPasteHold}
           onPointerUp={cancelPasteHold}
@@ -523,7 +579,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
             e.preventDefault();
             onPasteNumber();
           }}
-          className="relative z-30 w-full flex flex-col items-center justify-center min-h-[36px] mb-2 px-2"
+          className="relative z-30 w-full flex flex-col items-center justify-center min-h-[32px] mb-1 px-2"
         >
           {display.expressionTokens.length > 0 ? (
             <div
@@ -675,13 +731,80 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
             legacyFont={settings.legacyFont}
             liteEffectsMode={settings.liteEffectsMode}
             isMuted={display.isMutedZero}
-            baseHeight={sciOpen ? 92 : 132}
+            baseHeight={
+              showGraph
+                ? sciOpen || varsOpen
+                  ? 62
+                  : 82
+                : sciOpen && varsOpen
+                  ? 76
+                  : sciOpen || varsOpen
+                    ? 92
+                    : 132
+            }
             maxWidth={326}
             evaluateTick={evaluateTick}
             clearTick={clearTick}
             replaceTick={replaceTick}
             isEvaluated={calcState.justEvaluated}
           />
+
+          {/* Multiple solutions list when equation yields more than one answer */}
+          {display.solvedAnswers.length > 1 && (
+            <div
+              className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5 px-3 max-w-[340px]"
+              data-testid="multi-answer-list"
+            >
+              {display.solvedAnswers.map((ans, idx) => (
+                <button
+                  key={`${idx}-${ans}`}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const copyPart = ans.includes('=') ? ans.split('=').slice(1).join('=').trim() : ans;
+                    onCopyAnswer(copyPart);
+                  }}
+                  className="px-2.5 py-0.5 rounded-full font-condensed text-[12px] font-bold tracking-wide cursor-pointer active:scale-95 transition-transform"
+                  style={{
+                    backgroundColor: skin.accentSoft,
+                    color: skin.accent,
+                  }}
+                >
+                  {ans}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Dynamic Recharts Equation Graph */}
+          {showGraph && graphModel && (
+            <EquationGraphPanel
+              model={graphModel}
+              skin={skin}
+              liteEffectsMode={settings.liteEffectsMode}
+              compact={sciOpen || varsOpen}
+              onClose={() => setGraphVisible(false)}
+            />
+          )}
+
+          {graphModel?.plottable && !graphVisible && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setGraphVisible(true);
+              }}
+              aria-label="Show equation graph"
+              className="mt-1.5 px-2.5 py-0.5 rounded-full font-condensed text-[11px] font-bold tracking-wider uppercase flex items-center gap-1 cursor-pointer active:scale-95 transition-transform"
+              style={{
+                backgroundColor: skin.accentSoft,
+                color: skin.accent,
+              }}
+            >
+              <LineChart className="w-3 h-3" />
+              SHOW GRAPH
+            </button>
+          )}
 
           {/* HOLD HERE Secret Scene Trigger for Reckoning & Mirage */}
           {(isReckoning || isMirage) && (
@@ -752,6 +875,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
             )}
           </AnimatePresence>
         </div>
+        </div>
 
         {/* Secret Scene Overlay (Reckoning Masked Hood / Mirage Desert Sandworm) */}
         <AnimatePresence>
@@ -801,10 +925,10 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: settings.liteEffectsMode ? 0.14 : 0.24, ease: [0.16, 1, 0.3, 1] }}
-            className="overflow-hidden px-4 shrink-0"
+            className="relative z-10 overflow-hidden px-4 shrink-0"
           >
             <div
-              className="grid grid-cols-6 gap-y-1 py-2.5 px-2 rounded-2xl mb-1"
+              className="grid grid-cols-7 gap-y-1 py-2 px-1.5 rounded-2xl mb-1"
               style={{ backgroundColor: skin.sciDrawerBg }}
             >
               {/* Row 1 */}
@@ -852,6 +976,15 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                   color: skin.ink,
                 },
                 {
+                  id: 'nPr',
+                  ariaLabel: 'Permutations nPr',
+                  onClick: () => onScientific('nPr'),
+                  content: (
+                    <span className="font-condensed text-[14px] font-bold tracking-tight">nPr</span>
+                  ),
+                  color: skin.accent,
+                },
+                {
                   id: 'π',
                   ariaLabel: 'Pi',
                   onClick: () => onScientific('π'),
@@ -867,7 +1000,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                   onPointerLeave={() => setPressedSciKey(null)}
                   onClick={btn.onClick}
                   aria-label={btn.ariaLabel}
-                  className="relative h-10 rounded-xl flex items-center justify-center text-[16px] font-semibold transition-transform active:scale-90 cursor-pointer"
+                  className="relative h-10 rounded-xl flex items-center justify-center text-[15px] font-semibold transition-transform active:scale-90 cursor-pointer"
                   style={{ color: btn.color }}
                 >
                   <span
@@ -888,6 +1021,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                 sciSecond ? { key: 'TAN⁻¹', label: 'TAN⁻¹' } : { key: 'TAN', label: 'TAN' },
                 sciSecond ? { key: 'e^', label: 'eˣ' } : { key: 'LN', label: 'LN' },
                 sciSecond ? { key: '10^', label: '10ˣ' } : { key: 'LOG', label: 'LOG' },
+                { key: 'nCr', label: 'nCr', isAccent: true },
                 sciSecond ? { key: 'e', label: 'e' } : { key: '!', label: '!' },
               ].map((item) => (
                 <button
@@ -897,8 +1031,9 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                   onPointerUp={() => setPressedSciKey(null)}
                   onPointerLeave={() => setPressedSciKey(null)}
                   onClick={() => onScientific(item.key)}
-                  className="relative h-10 rounded-xl flex items-center justify-center font-condensed text-[16px] font-semibold tracking-wide transition-transform active:scale-90 cursor-pointer"
-                  style={{ color: skin.ink }}
+                  aria-label={item.key === 'nCr' ? 'Combinations nCr' : item.label}
+                  className="relative h-10 rounded-xl flex items-center justify-center font-condensed text-[15px] font-semibold tracking-wide transition-transform active:scale-90 cursor-pointer"
+                  style={{ color: item.isAccent ? skin.accent : skin.ink }}
                 >
                   <span
                     className="pointer-events-none absolute inset-1 rounded-xl transition-opacity duration-150"
@@ -910,6 +1045,119 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                   <span className="relative z-10">{item.label}</span>
                 </button>
               ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Expandable Variables & Constants Drawer */}
+      <AnimatePresence initial={false}>
+        {varsOpen && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: settings.liteEffectsMode ? 0.14 : 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="relative z-10 overflow-hidden px-4 shrink-0"
+            data-testid="variables-constants-drawer"
+          >
+            <div
+              className="flex flex-col gap-1.5 py-2 px-2 rounded-2xl mb-1"
+              style={{ backgroundColor: skin.sciDrawerBg }}
+            >
+              {/* Compact header + graph & target variable selector */}
+              <div className="flex items-center justify-between gap-2 px-1.5">
+                <span
+                  className="font-condensed text-[10px] font-bold tracking-[0.14em] uppercase"
+                  style={{ color: skin.inkMuted }}
+                >
+                  VARIABLES & CONSTANTS
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setGraphVisible((v) => !v)}
+                    aria-label="Toggle equation graph"
+                    className="px-2 py-0.5 rounded-full font-condensed text-[10px] font-bold tracking-wider uppercase flex items-center gap-1 cursor-pointer active:scale-95 transition-transform"
+                    style={{
+                      backgroundColor: graphVisible ? skin.accentSoft : 'transparent',
+                      color: graphVisible ? skin.accent : skin.inkMuted,
+                      border: `1px solid ${graphVisible ? skin.accent : skin.divider}`,
+                    }}
+                  >
+                    <LineChart className="w-2.5 h-2.5" />
+                    GRAPH
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onCycleSolveTargetVar(varsInExpr)}
+                    aria-label="Cycle variable to solve for"
+                    className="px-2 py-0.5 rounded-full font-condensed text-[10px] font-bold tracking-wider uppercase cursor-pointer active:scale-95 transition-transform"
+                    style={{
+                      backgroundColor: solveTargetVar ? skin.accentSoft : 'transparent',
+                      color: solveTargetVar ? skin.accent : skin.inkMuted,
+                      border: `1px solid ${solveTargetVar ? skin.accent : skin.divider}`,
+                    }}
+                  >
+                    SOLVE FOR: {solveTargetVar ?? 'AUTO'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Row 1: 8 symbolic variables + equation '=' and system ',' */}
+              <div className="grid grid-cols-10 gap-0.5">
+                {EQUATION_VARIABLES.map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => onVariableOrConstant(v)}
+                    aria-label={`Variable ${v}`}
+                    className="h-8 rounded-lg flex items-center justify-center font-semibold italic text-[16px] cursor-pointer active:scale-90 transition-transform"
+                    style={{
+                      color: varsInExpr.includes(v) ? skin.accent : skin.ink,
+                      backgroundColor: varsInExpr.includes(v) ? skin.accentSoft : 'transparent',
+                    }}
+                  >
+                    {v}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => onVariableOrConstant('=')}
+                  aria-label="Equation equals sign"
+                  className="h-8 rounded-lg flex items-center justify-center font-bold text-[16px] cursor-pointer active:scale-90 transition-transform"
+                  style={{ color: skin.accent, backgroundColor: skin.accentSoft }}
+                >
+                  =
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onVariableOrConstant(',')}
+                  aria-label="System equation separator comma"
+                  className="h-8 rounded-lg flex items-center justify-center font-bold text-[16px] cursor-pointer active:scale-90 transition-transform"
+                  style={{ color: skin.accent, backgroundColor: skin.accentSoft }}
+                >
+                  ,
+                </button>
+              </div>
+
+              {/* Row 2: 8 mathematical & scientific constants */}
+              <div className="grid grid-cols-8 gap-0.5">
+                {MATH_CONSTANTS.map((c) => (
+                  <button
+                    key={c.symbol}
+                    type="button"
+                    onClick={() => onVariableOrConstant(c.symbol)}
+                    title={`${c.label} (${c.value})`}
+                    aria-label={`Constant ${c.label}`}
+                    className="h-9 rounded-lg flex flex-col items-center justify-center cursor-pointer active:scale-90 transition-transform leading-none"
+                    style={{ color: skin.ink }}
+                  >
+                    <span className="text-[14px] font-bold">{c.symbol}</span>
+                    <span className="text-[8px] opacity-55 mt-0.5 tabular-nums">{c.hint}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           </motion.div>
         )}
