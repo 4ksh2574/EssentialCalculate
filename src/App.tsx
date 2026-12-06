@@ -53,6 +53,7 @@ import {
 } from './components/WidgetsAndRateModals';
 import { UpdateNotifierModal } from './components/UpdateNotifierModal';
 import { ExportCardModal } from './components/ExportCardModal';
+import { CreatorEasterEggModal } from './components/CreatorEasterEggModal';
 import { AcademicExportPayload } from './utils/exportCard';
 import {
   UpdateCheckResult,
@@ -186,6 +187,7 @@ export default function App() {
   const [availableRelease, setAvailableRelease] = useState<UpdateReleaseInfo | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [easterEggOpen, setEasterEggOpen] = useState(false);
   const [textExpr, setTextExpr] = useState('');
   const [textCommitted, setTextCommitted] = useState(false);
   const [savedVariables, setSavedVariables] = useState<Record<string, number>>({});
@@ -548,7 +550,11 @@ export default function App() {
     setTextCommitted(true);
     const res = evaluateTextExpression(trimmed, settings.angleUnit, evalEnv, solveTargetVar);
     if (res.ok) {
-      feedback('equals');
+      const isEasterEgg2574 = trimmed === '2574';
+      feedback(isEasterEgg2574 ? 'secret' : 'equals');
+      if (isEasterEgg2574) {
+        setEasterEggOpen(true);
+      }
       setEvaluateTick((t) => t + 1);
       if (Object.keys(res.newlyDefinedVariables).length > 0) {
         setSavedVariables((prev) => ({ ...prev, ...res.newlyDefinedVariables }));
@@ -587,8 +593,14 @@ export default function App() {
   );
 
   const handleEquals = useCallback(() => {
-    feedback('equals');
     const prev = calcStateRef.current;
+    const isEasterEgg2574 =
+      prev.tokens.length === 0 &&
+      (prev.currentInput === '2574' || (prev.justEvaluated && prev.evaluatedResult === '2574'));
+    feedback(isEasterEgg2574 ? 'secret' : 'equals');
+    if (isEasterEgg2574) {
+      setEasterEggOpen(true);
+    }
     const { nextState, historyEntry } = evaluateEquals(prev, settings.angleUnit, solveTargetVar);
     if (nextState !== prev) {
       setCalcState(nextState);
@@ -722,7 +734,8 @@ export default function App() {
         dunesdayOpen ||
         rateOpen ||
         updateModalOpen ||
-        exportOpen
+        exportOpen ||
+        easterEggOpen
       ) {
         return;
       }
@@ -777,6 +790,7 @@ export default function App() {
     rateOpen,
     updateModalOpen,
     exportOpen,
+    easterEggOpen,
     handleDigit,
     handleOperator,
     handlePercent,
@@ -1238,6 +1252,12 @@ export default function App() {
           skin={skin}
           payload={exportPayload}
           onNotify={showToast}
+        />
+        <CreatorEasterEggModal
+          open={easterEggOpen}
+          onClose={() => setEasterEggOpen(false)}
+          skin={skin}
+          liteEffectsMode={settings.liteEffectsMode}
         />
 
         {/* Bottom Snackbar Toast */}

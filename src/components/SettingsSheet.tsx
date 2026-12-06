@@ -605,65 +605,48 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                 >
                   HANDCRAFTED BY
                 </span>
-                {/* User Signature SVG */}
+                {/* User Signature SVG: Aksh Sankhyaan */}
                 <a
                   href="https://essential.oneapp.dev"
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Creator signature — open essential.oneapp.dev"
+                  aria-label="Creator signature Aksh Sankhyaan — open essential.oneapp.dev"
                   className="inline-flex items-center justify-center rounded-xl px-2 py-0.5 transition-transform active:scale-95 hover:opacity-80 cursor-pointer"
+                  data-testid="creator-signature-link"
                 >
                   <svg
-                    width="156"
-                    height="46"
-                    viewBox="0 0 168 56"
+                    width="216"
+                    height="52"
+                    viewBox="0 0 266 64"
                     fill="none"
                     aria-hidden="true"
                   >
-                    {/* Initial A diagonal + lower sweeping loop */}
+                    {/* Sweeping long crossbar through A and ksh */}
                     <path
-                      d="M17 41L33 21C35 24 35 28 34 31"
+                      d="M8 29C28 29 52 32 76 34"
                       stroke={skin.ink}
-                      strokeWidth="1.5"
+                      strokeWidth="1.7"
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                      opacity="0.86"
+                      opacity="0.9"
                     />
-                    {/* Sweeping horizontal crossbar */}
+                    {/* Capital A + cursive ksh */}
                     <path
-                      d="M10 29C22 28 32 25 36 29C44 28 53 27 63 27"
+                      d="M36 47C46 35 55 21 61 10C62 21 62 31 62 39C64 29 67 16 68 13C69 12 66 28 66 39C68 32 73 29 74 32C74 34 69 35 67 35C71 36 74 39 77 39C80 39 82 32 84 32C86 32 86 36 83 38C81 40 78 39 83 39C87 34 91 20 92 17C93 15 90 27 89 39C91 33 96 31 98 34C99 36 98 39 102 38"
                       stroke={skin.ink}
-                      strokeWidth="1.5"
+                      strokeWidth="1.65"
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                      opacity="0.86"
+                      opacity="0.9"
                     />
-                    {/* Lower oval loop under A */}
+                    {/* Capital S + ankhyaan with deep y loop */}
                     <path
-                      d="M23 32C35 33 49 36 50 41C51 46 37 49 25 48C19 47 20 40 27 36C31 34 36 33 42 33"
+                      d="M130 22C128 16 121 15 117 20C114 25 123 28 128 33C131 37 125 42 117 40C113 39 112 35 115 33M131 37C133 33 139 32 140 35C141 38 135 40 133 38C132 35 137 33 140 35L141 39C143 34 147 32 149 35L150 39C152 34 156 32 158 36L159 39C162 29 166 16 167 15C168 14 165 27 164 39C166 33 171 31 172 33C172 35 167 35 165 36C168 37 172 40 175 39C177 30 181 17 182 16C183 15 180 27 179 39C181 33 186 31 188 35L189 39C191 35 194 39 197 38C200 37 202 33 202 33L202 52C202 58 196 58 195 52C194 46 202 41 210 38C212 34 217 32 218 36C219 39 213 40 211 38C210 35 215 33 219 35L220 39C222 34 227 32 228 36C229 39 223 40 221 38C220 35 225 33 229 35L230 39C232 34 236 32 238 36L239 39C241 34 245 32 247 36C249 39 253 38 258 34"
                       stroke={skin.ink}
-                      strokeWidth="1.5"
+                      strokeWidth="1.65"
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                      opacity="0.86"
-                    />
-                    {/* Tall slanted stroke */}
-                    <path
-                      d="M46 42L62 16"
-                      stroke={skin.ink}
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      opacity="0.86"
-                    />
-                    {/* Cursive trailing letters + long horizontal tail */}
-                    <path
-                      d="M60 36C63 32 66 28 67 29C68 30 65 35 66 36C68 37 72 29 75 30C77 31 74 35 76 35C79 35 83 30 85 31C87 32 86 35 89 34C92 33 94 29 97 30C99 31 99 34 102 33C105 32 108 29 111 29C113 29 110 33 114 32C123 31 139 29 156 27"
-                      stroke={skin.ink}
-                      strokeWidth="1.45"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      opacity="0.86"
+                      opacity="0.9"
                     />
                   </svg>
                 </a>
