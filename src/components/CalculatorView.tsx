@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Clock, SlidersHorizontal, X, ArrowLeftRight, LineChart } from 'lucide-react';
+import { Clock, SlidersHorizontal, X, ArrowLeftRight, LineChart, Share } from 'lucide-react';
 import {
   SettingsState,
   SkinTheme,
@@ -13,8 +13,11 @@ import {
   MATH_CONSTANTS,
   extractVariablesFromTokens,
 } from '../logic/solver';
+import { stringDecimalToFraction } from '../logic/fractions';
+import { evaluateTextExpression, restoreOriginalVariableNames } from '../logic/mathText';
 import { DotMatrixDisplay } from './DotMatrixDisplay';
 import { EquationGraphPanel } from './EquationGraphPanel';
+import { ExpressionInputBar } from './ExpressionInputBar';
 import {
   MirageDunesOverlay,
   MirageSandwormArt,
@@ -31,6 +34,7 @@ interface CalculatorViewProps {
   showLaunchIntro: boolean;
   sciOpen: boolean;
   varsOpen: boolean;
+  composerOpen: boolean;
   solveTargetVar: string | null;
   evaluateTick: number;
   clearTick: number;
@@ -41,6 +45,8 @@ interface CalculatorViewProps {
   onSecretSceneReveal?: () => void;
   onToggleSci: () => void;
   onToggleVars: () => void;
+  onToggleComposer: () => void;
+  onCloseComposer: () => void;
   onCycleSolveTargetVar: (varsInExpr: string[]) => void;
   onOpenHistory: () => void;
   onOpenConverter: () => void;
@@ -61,6 +67,17 @@ interface CalculatorViewProps {
   onDismissPasteTip: () => void;
   onDismissCopyTip: () => void;
   onDismissEditTip: () => void;
+  textExpr: string;
+  textCommitted: boolean;
+  lastAnswer: string | null;
+  savedVariables: Record<string, number>;
+  evalEnv: Record<string, number>;
+  onTextExprChange: (next: string) => void;
+  onTextExprSubmit: () => void;
+  onTextExprClear: () => void;
+  onLatexConverted: (converted: string) => void;
+  onFeedback: (kind: 'digit' | 'operator' | 'toggle') => void;
+  onOpenExport: () => void;
 }
 
 interface BurstEvent {
@@ -106,6 +123,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   showLaunchIntro,
   sciOpen,
   varsOpen,
+  composerOpen,
   solveTargetVar,
   evaluateTick,
   clearTick,
@@ -116,6 +134,8 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   onSecretSceneReveal,
   onToggleSci,
   onToggleVars,
+  onToggleComposer,
+  onCloseComposer,
   onCycleSolveTargetVar,
   onOpenHistory,
   onOpenConverter,
@@ -136,6 +156,17 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   onDismissPasteTip,
   onDismissCopyTip,
   onDismissEditTip,
+  textExpr,
+  textCommitted,
+  lastAnswer,
+  savedVariables,
+  evalEnv,
+  onTextExprChange,
+  onTextExprSubmit,
+  onTextExprClear,
+  onLatexConverted,
+  onFeedback,
+  onOpenExport,
 }) => {
   const [sciSecond, setSciSecond] = useState(false);
   const [pressedSciKey, setPressedSciKey] = useState<string | null>(null);
@@ -160,12 +191,49 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
         : [...calcState.tokens, ...(calcState.currentInput ? [calcState.currentInput] : [])],
     [calcState.justEvaluated, calcState.committedTokens, calcState.tokens, calcState.currentInput],
   );
-  const varsInExpr = useMemo(() => extractVariablesFromTokens(activeExprTokens), [activeExprTokens]);
+  const varsInKeypadExpr = useMemo(() => extractVariablesFromTokens(activeExprTokens), [activeExprTokens]);
 
-  const graphModel = useMemo(
-    () => buildGraphModel(activeExprTokens, settings.angleUnit, solveTargetVar),
-    [activeExprTokens, settings.angleUnit, solveTargetVar],
+  const hasTextMode = textExpr.trim().length > 0;
+  const textEval = useMemo(
+    () =>
+      hasTextMode
+        ? evaluateTextExpression(textExpr, settings.angleUnit, evalEnv, solveTargetVar)
+        : null,
+    [hasTextMode, textExpr, settings.angleUnit, evalEnv, solveTargetVar],
   );
+
+  const graphTokens = useMemo(
+    () =>
+      hasTextMode
+        ? (textEval?.solverTokens ?? [])
+        : activeExprTokens,
+    [hasTextMode, textEval?.solverTokens, activeExprTokens],
+  );
+
+  const varsInExpr = useMemo(
+    () => extractVariablesFromTokens(graphTokens.length > 0 ? graphTokens : activeExprTokens),
+    [graphTokens, activeExprTokens],
+  );
+
+  const graphModel = useMemo(() => {
+    const model = buildGraphModel(graphTokens, settings.angleUnit, solveTargetVar);
+    if (!model) return null;
+    const rev = hasTextMode ? textEval?.reverseVarMap : undefined;
+    if (!rev || Object.keys(rev).length === 0) return model;
+    return {
+      ...model,
+      xLabel: restoreOriginalVariableNames(model.xLabel, rev),
+      series1Label: restoreOriginalVariableNames(model.series1Label, rev),
+      series2Label: model.series2Label
+        ? restoreOriginalVariableNames(model.series2Label, rev)
+        : undefined,
+      solveSummary: restoreOriginalVariableNames(model.solveSummary, rev),
+      markers: model.markers.map((m) => ({
+        ...m,
+        label: restoreOriginalVariableNames(m.label, rev),
+      })),
+    };
+  }, [graphTokens, settings.angleUnit, solveTargetVar, hasTextMode, textEval?.reverseVarMap]);
   const showGraph = Boolean(graphModel?.plottable && graphVisible);
 
   const display = getDisplayParts(
@@ -174,8 +242,49 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
     settings.livePreviewOnTop,
     solveTargetVar,
   );
+
+  const activeMainValue = hasTextMode
+    ? textEval?.ok
+      ? textEval.displayText
+      : textCommitted
+        ? 'Error'
+        : '...'
+    : display.mainValue;
+
+  const activeFraction = !settings.showFractionOutput
+    ? null
+    : hasTextMode
+      ? textEval?.ok
+        ? textEval.fraction
+        : null
+      : display.fraction;
+
+  const activeSolvedAnswers = useMemo(() => {
+    const raw = hasTextMode ? (textEval?.ok ? textEval.solvedAnswers : []) : display.solvedAnswers;
+    if (!settings.showFractionOutput) {
+      return raw.map((ans) => ans.replace(/\s*\(-?\d+\/\d+\)\s*$/, '').trim());
+    }
+    return raw.map((ans) => {
+      if (ans.includes('(') && ans.includes('/')) return ans;
+      const eqIdx = ans.indexOf('=');
+      if (eqIdx === -1) return ans;
+      const rhs = ans.slice(eqIdx + 1).trim();
+      const frac = stringDecimalToFraction(rhs);
+      return frac ? `${ans} (${frac.formatted})` : ans;
+    });
+  }, [settings.showFractionOutput, hasTextMode, textEval, display.solvedAnswers]);
+
   const formattedMain =
-    display.mainValue === 'Error' ? 'Error' : formatNumberString(display.mainValue);
+    activeMainValue === 'Error' || activeMainValue === '...'
+      ? activeMainValue
+      : formatNumberString(activeMainValue);
+
+  const canExport =
+    activeMainValue !== 'Error' &&
+    activeMainValue !== '...' &&
+    (Boolean(hasTextMode && textEval?.ok) ||
+      !display.isMutedZero ||
+      display.expressionTokens.length > 0);
 
   const triggerBurst = (kind: 'equals' | 'clear') => {
     if (settings.liteEffectsMode) return;
@@ -272,10 +381,11 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   };
 
   const startCopyHold = () => {
-    if (display.isMutedZero || display.mainValue === 'Error') return;
+    const copyVal = activeMainValue;
+    if ((!hasTextMode && display.isMutedZero) || copyVal === 'Error' || copyVal === '...') return;
     if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
     copyTimerRef.current = window.setTimeout(() => {
-      onCopyAnswer(display.mainValue);
+      onCopyAnswer(copyVal);
       copyTimerRef.current = null;
     }, 360);
   };
@@ -316,13 +426,15 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
       { id: '0', label: '0', kind: 'num', onClick: () => handleKeyPress('0', () => onDigit('0')) },
       { id: '.', label: '.', kind: 'num', onClick: () => handleKeyPress('.', () => onDigit('.')) },
       { id: '+/-', label: '+/-', kind: 'fn', onClick: () => handleKeyPress('+/-', onToggleSign) },
-      { id: '=', label: '=', kind: 'op', onClick: () => handleKeyPress('=', onEquals) },
+      { id: '=', label: '=', kind: 'op', onClick: () => handleKeyPress('=', hasTextMode ? onTextExprSubmit : onEquals) },
     ],
   ];
 
   const showPasteTip =
     !previewSkinId &&
     !tips.pasteTipDismissed &&
+    !hasTextMode &&
+    !composerOpen &&
     display.expressionTokens.length === 0 &&
     display.isMutedZero &&
     !sciOpen &&
@@ -461,9 +573,37 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
               >
                 x
               </button>
+
+              <button
+                type="button"
+                onClick={onToggleComposer}
+                aria-label="Formula and equation builder"
+                aria-expanded={composerOpen}
+                className="w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-200 active:scale-90 cursor-pointer font-condensed font-bold italic text-[15px]"
+                style={{
+                  backgroundColor: composerOpen ? skin.accent : 'transparent',
+                  color: composerOpen ? skin.accentText : skin.inkMuted,
+                }}
+                data-testid="toggle-composer-btn"
+              >
+                fx
+              </button>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5">
+              {canExport && (
+                <button
+                  type="button"
+                  onClick={onOpenExport}
+                  aria-label="Export expression and result"
+                  className="w-10 h-10 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
+                  style={{ color: skin.inkMuted }}
+                  data-testid="open-export-btn"
+                >
+                  <Share className="w-[18px] h-[18px]" strokeWidth={1.85} />
+                </button>
+              )}
+
               <AnimatePresence>
                 {settings.scientificAndConverter && (
                   <motion.button
@@ -581,7 +721,18 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
           }}
           className="relative z-30 w-full flex flex-col items-center justify-center min-h-[32px] mb-1 px-2"
         >
-          {display.expressionTokens.length > 0 ? (
+          {hasTextMode ? (
+            <div
+              className="max-w-full px-2 text-center font-mono-tabular text-[13.5px] font-medium leading-snug break-all"
+              style={{ color: skin.inkMuted }}
+              data-testid="top-expression-line"
+            >
+              {textExpr.trim()}
+              {textEval?.ok && !textExpr.includes('=') && (
+                <span style={{ color: skin.accent }}> =</span>
+              )}
+            </div>
+          ) : display.expressionTokens.length > 0 ? (
             <div
               className="flex items-center justify-center flex-wrap gap-x-1.5 text-[22px] font-semibold tracking-tight tabular-nums leading-snug"
               data-testid="top-expression-line"
@@ -717,45 +868,69 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
           onPointerUp={cancelCopyHold}
           onPointerLeave={cancelCopyHold}
           onDoubleClick={() => {
-            if (!display.isMutedZero && display.mainValue !== 'Error') {
-              onCopyAnswer(display.mainValue);
-            }
+            if ((!hasTextMode && display.isMutedZero) || activeMainValue === 'Error' || activeMainValue === '...') return;
+            onCopyAnswer(activeMainValue);
           }}
           className="relative z-10 w-full flex flex-col items-center justify-center cursor-pointer"
           data-testid="calculator-main-display"
-          data-value={display.mainValue}
+          data-value={activeMainValue}
         >
           <DotMatrixDisplay
             value={formattedMain}
             skin={skin}
             legacyFont={settings.legacyFont}
             liteEffectsMode={settings.liteEffectsMode}
-            isMuted={display.isMutedZero}
+            isMuted={!hasTextMode && display.isMutedZero}
             baseHeight={
               showGraph
-                ? sciOpen || varsOpen
-                  ? 62
+                ? sciOpen || varsOpen || composerOpen
+                  ? 56
                   : 82
-                : sciOpen && varsOpen
-                  ? 76
-                  : sciOpen || varsOpen
-                    ? 92
+                : (sciOpen || composerOpen) && varsOpen
+                  ? 72
+                  : sciOpen || varsOpen || composerOpen
+                    ? 88
                     : 132
             }
             maxWidth={326}
             evaluateTick={evaluateTick}
             clearTick={clearTick}
             replaceTick={replaceTick}
-            isEvaluated={calcState.justEvaluated}
+            isEvaluated={hasTextMode ? Boolean(textEval?.ok) : calcState.justEvaluated}
           />
 
+          {/* Dual Rational Fraction Output alongside messy decimals */}
+          {activeFraction && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onCopyAnswer(activeFraction.formatted);
+              }}
+              aria-label={`Copy exact fraction ${activeFraction.formatted}`}
+              className="mt-1 px-2 py-0.5 font-mono-tabular text-[13.5px] font-bold tracking-tight flex items-center gap-1.5 cursor-pointer active:scale-95 transition-transform"
+              style={{ color: skin.accent }}
+              data-testid="dual-fraction-output"
+            >
+              <span className="opacity-70">=</span>
+              <span>{activeFraction.formatted}</span>
+            </button>
+          )}
+
+          {/* Error hint in text mode when explicitly submitted */}
+          {hasTextMode && textCommitted && !textEval?.ok && textEval?.error && (
+            <span className="mt-1 text-[11px] font-medium" style={{ color: skin.inkMuted }}>
+              {textEval.error}
+            </span>
+          )}
+
           {/* Multiple solutions list when equation yields more than one answer */}
-          {display.solvedAnswers.length > 1 && (
+          {activeSolvedAnswers.length > 1 && (
             <div
               className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5 px-3 max-w-[340px]"
               data-testid="multi-answer-list"
             >
-              {display.solvedAnswers.map((ans, idx) => (
+              {activeSolvedAnswers.map((ans, idx) => (
                 <button
                   key={`${idx}-${ans}`}
                   type="button"
@@ -916,6 +1091,24 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
           {showLaunchIntro && <ThemeLaunchSplash skin={skin} />}
         </AnimatePresence>
       </div>
+
+      {/* Collapsible Student-Friendly Equation & Formula Composer */}
+      <ExpressionInputBar
+        open={composerOpen && !previewSkinId}
+        value={textExpr}
+        onChange={onTextExprChange}
+        onSubmit={onTextExprSubmit}
+        onClear={onTextExprClear}
+        onClose={onCloseComposer}
+        onLatexConverted={onLatexConverted}
+        onFeedback={onFeedback}
+        activeCalcVars={varsInKeypadExpr}
+        savedVariables={savedVariables}
+        lastAnswer={lastAnswer}
+        angleUnit={settings.angleUnit}
+        skin={skin}
+        liteEffectsMode={settings.liteEffectsMode}
+      />
 
       {/* Expandable Scientific Drawer (2 x 6) */}
       <AnimatePresence initial={false}>

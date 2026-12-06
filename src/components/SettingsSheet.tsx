@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   Check,
   ChevronRight,
+  Divide,
   Download,
   Eye,
   Grid2x2,
@@ -384,6 +385,14 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   subtitle="Shows the answer as you type"
                   checked={settings.livePreviewOnTop}
                   onChange={(v) => onUpdateSettings({ livePreviewOnTop: v })}
+                  skin={skin}
+                />
+                <ToggleRow
+                  icon={<Divide className="w-4 h-4" />}
+                  title="FRACTION OUTPUT"
+                  subtitle="Show simplest fraction for decimal results"
+                  checked={settings.showFractionOutput}
+                  onChange={(v) => onUpdateSettings({ showFractionOutput: v })}
                   skin={skin}
                 />
                 <ActionRow

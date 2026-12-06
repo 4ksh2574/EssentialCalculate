@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ALL_SKINS } from './data/skins';
 import {
@@ -13,6 +13,7 @@ import {
   CalcState,
   INITIAL_CALC_STATE,
   evaluateEquals,
+  getDisplayParts,
   inputBackspace,
   inputDigit,
   inputOperator,
@@ -22,6 +23,7 @@ import {
   inputVariableOrConstant,
   selectExpressionToken,
 } from './logic/calculator';
+import { evaluateTextExpression } from './logic/mathText';
 import { playCalcSound, SoundKind, triggerHaptic } from './utils/sound';
 import {
   getMaterialSoundProfile,
@@ -50,6 +52,8 @@ import {
   WidgetsModal,
 } from './components/WidgetsAndRateModals';
 import { UpdateNotifierModal } from './components/UpdateNotifierModal';
+import { ExportCardModal } from './components/ExportCardModal';
+import { AcademicExportPayload } from './utils/exportCard';
 import {
   UpdateCheckResult,
   UpdateReleaseInfo,
@@ -80,6 +84,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   immersiveFullscreen: true,
   scientificAndConverter: true,
   livePreviewOnTop: true,
+  showFractionOutput: true,
   soundEffects: true,
   soundVolume: 50,
   soundProfile: 'pop',
@@ -163,6 +168,7 @@ export default function App() {
   );
   const [sciOpen, setSciOpen] = useState(false);
   const [varsOpen, setVarsOpen] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(false);
   const [solveTargetVar, setSolveTargetVar] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -179,6 +185,12 @@ export default function App() {
   const [lastUpdateResult, setLastUpdateResult] = useState<UpdateCheckResult | null>(null);
   const [availableRelease, setAvailableRelease] = useState<UpdateReleaseInfo | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [textExpr, setTextExpr] = useState('');
+  const [textCommitted, setTextCommitted] = useState(false);
+  const [savedVariables, setSavedVariables] = useState<Record<string, number>>({});
+  const [activeTextAnswer, setActiveTextAnswer] = useState<string | null>(null);
+  const [pendingTextAnswer, setPendingTextAnswer] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [clipboardCache, setClipboardCache] = useState<string>('175');
 
@@ -466,12 +478,113 @@ export default function App() {
       prev.tokens.length > 0 ||
       prev.currentInput !== '0' ||
       prev.justEvaluated ||
-      prev.error !== null;
+      prev.error !== null ||
+      textExpr.trim().length > 0;
     setCalcState(INITIAL_CALC_STATE);
+    setTextExpr('');
+    setTextCommitted(false);
     if (hadContent) {
+      if (pendingTextAnswer !== null) {
+        setActiveTextAnswer(pendingTextAnswer);
+        setPendingTextAnswer(null);
+      }
       setClearTick((t) => t + 1);
+    } else {
+      // Pressing Clear when already idle resets stored variables & Ans
+      setSavedVariables({});
+      setActiveTextAnswer(null);
+      setPendingTextAnswer(null);
     }
-  }, [feedback]);
+  }, [feedback, textExpr, pendingTextAnswer]);
+
+  const handleTextExprChange = useCallback(
+    (next: string) => {
+      setTextExpr(next);
+      setTextCommitted(false);
+      if (pendingTextAnswer !== null) {
+        setActiveTextAnswer(pendingTextAnswer);
+        setPendingTextAnswer(null);
+      }
+    },
+    [pendingTextAnswer],
+  );
+
+  const handleTextExprClear = useCallback(() => {
+    setTextExpr('');
+    setTextCommitted(false);
+    if (pendingTextAnswer !== null) {
+      setActiveTextAnswer(pendingTextAnswer);
+      setPendingTextAnswer(null);
+    }
+    setClearTick((t) => t + 1);
+  }, [pendingTextAnswer]);
+
+  const evalAnsSource =
+    activeTextAnswer ||
+    calcState.evaluatedResult ||
+    (calcState.currentInput && calcState.currentInput !== '0'
+      ? calcState.currentInput
+      : history[0]?.result || '0');
+
+  const lastAnswer = pendingTextAnswer || evalAnsSource;
+
+  const evalEnv = useMemo(() => {
+    const next: Record<string, number> = { ...savedVariables };
+    const cleanAns = (evalAnsSource || '').replace(/,/g, '').trim();
+    if (/^-?\d+(?:\.\d+)?$/.test(cleanAns)) {
+      next.Ans = Number(cleanAns);
+    } else {
+      const singleEq = cleanAns.match(/^[A-Za-zπθφτ][A-Za-z0-9_]*\s*=\s*(-?\d+(?:\.\d+)?)$/);
+      if (singleEq) {
+        next.Ans = Number(singleEq[1]);
+      }
+    }
+    return next;
+  }, [savedVariables, evalAnsSource]);
+
+  const handleTextExprSubmit = useCallback(() => {
+    const trimmed = textExpr.trim();
+    if (!trimmed) return;
+    setTextCommitted(true);
+    const res = evaluateTextExpression(trimmed, settings.angleUnit, evalEnv, solveTargetVar);
+    if (res.ok) {
+      feedback('equals');
+      setEvaluateTick((t) => t + 1);
+      if (Object.keys(res.newlyDefinedVariables).length > 0) {
+        setSavedVariables((prev) => ({ ...prev, ...res.newlyDefinedVariables }));
+      }
+      const cleanDisp = res.displayText.replace(/,/g, '').trim();
+      const singleEq = cleanDisp.match(/^[A-Za-zπθφτ][A-Za-z0-9_]*\s*=\s*(-?\d+(?:\.\d+)?)$/);
+      if (/^-?\d+(?:\.\d+)?$/.test(cleanDisp)) {
+        setPendingTextAnswer(cleanDisp);
+      } else if (singleEq) {
+        setPendingTextAnswer(singleEq[1]);
+      }
+      setHistory((h) => [
+        {
+          id: `text-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          expression: trimmed,
+          result: res.displayText,
+          timestamp: Date.now(),
+        },
+        ...h,
+      ]);
+    } else {
+      feedback('operator');
+      showToast(res.error?.toUpperCase() || 'CHECK EXPRESSION SYNTAX');
+    }
+  }, [textExpr, settings.angleUnit, evalEnv, solveTargetVar, feedback, showToast]);
+
+  const handleLatexConverted = useCallback(
+    (converted: string) => {
+      if (!converted) {
+        showToast('NO CLIPBOARD CONTENT');
+        return;
+      }
+      showToast('LATEX CONVERTED TO EQUATION');
+    },
+    [showToast],
+  );
 
   const handleEquals = useCallback(() => {
     feedback('equals');
@@ -479,6 +592,8 @@ export default function App() {
     const { nextState, historyEntry } = evaluateEquals(prev, settings.angleUnit, solveTargetVar);
     if (nextState !== prev) {
       setCalcState(nextState);
+      setActiveTextAnswer(null);
+      setPendingTextAnswer(null);
       setEvaluateTick((t) => t + 1);
       if (historyEntry) {
         setHistory((h) => [
@@ -588,6 +703,15 @@ export default function App() {
   // Desktop keyboard shortcuts when calculator is active
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       if (
         activeScreen !== 'calculator' ||
         historyOpen ||
@@ -597,7 +721,8 @@ export default function App() {
         quickTileOverlayOpen ||
         dunesdayOpen ||
         rateOpen ||
-        updateModalOpen
+        updateModalOpen ||
+        exportOpen
       ) {
         return;
       }
@@ -651,6 +776,7 @@ export default function App() {
     dunesdayOpen,
     rateOpen,
     updateModalOpen,
+    exportOpen,
     handleDigit,
     handleOperator,
     handlePercent,
@@ -661,11 +787,38 @@ export default function App() {
     handleVariableOrConstant,
   ]);
 
-  const lastAnswer =
-    calcState.evaluatedResult ||
-    (calcState.currentInput && calcState.currentInput !== '0'
-      ? calcState.currentInput
-      : history[0]?.result || '0');
+  const exportPayload: AcademicExportPayload = (() => {
+    const stripFracNote = (items: string[]) =>
+      settings.showFractionOutput
+        ? items
+        : items.map((a) => a.replace(/\s*\(-?\d+\/\d+\)\s*$/, '').trim());
+
+    const trimmedText = textExpr.trim();
+    if (trimmedText) {
+      const res = evaluateTextExpression(trimmedText, settings.angleUnit, evalEnv, solveTargetVar);
+      return {
+        expression: trimmedText,
+        result: res.ok ? res.displayText : 'Error',
+        fraction: settings.showFractionOutput && res.ok ? res.fraction : null,
+        solvedAnswers: res.ok ? stripFracNote(res.solvedAnswers) : [],
+        angleUnit: settings.angleUnit,
+      };
+    }
+    const parts = getDisplayParts(calcState, settings.angleUnit, true, solveTargetVar);
+    const exprText =
+      calcState.committedExpression ||
+      parts.expressionTokens.map((t) => t.text).join(' ').replace(/\s*=\s*$/, '') ||
+      parts.mainValue;
+    const resultText =
+      calcState.evaluatedResult || parts.previewResult || parts.mainValue;
+    return {
+      expression: exprText,
+      result: resultText,
+      fraction: settings.showFractionOutput ? parts.fraction : null,
+      solvedAnswers: stripFracNote(parts.solvedAnswers),
+      angleUnit: settings.angleUnit,
+    };
+  })();
 
   const isMobileApk = typeof window !== 'undefined' && isMobileOrApkContext();
 
@@ -700,6 +853,7 @@ export default function App() {
             showLaunchIntro={showLaunchIntro}
             sciOpen={sciOpen}
             varsOpen={varsOpen}
+            composerOpen={composerOpen}
             solveTargetVar={solveTargetVar}
             evaluateTick={evaluateTick}
             clearTick={clearTick}
@@ -731,6 +885,14 @@ export default function App() {
             onToggleVars={() => {
               feedback('toggle');
               setVarsOpen((v) => !v);
+            }}
+            onToggleComposer={() => {
+              feedback('toggle');
+              setComposerOpen((v) => !v);
+            }}
+            onCloseComposer={() => {
+              feedback('toggle');
+              setComposerOpen(false);
             }}
             onCycleSolveTargetVar={handleCycleSolveTargetVar}
             onOpenHistory={() => {
@@ -767,6 +929,20 @@ export default function App() {
             onDismissPasteTip={() => setTips((t) => ({ ...t, pasteTipDismissed: true }))}
             onDismissCopyTip={() => setTips((t) => ({ ...t, copyTipDismissed: true }))}
             onDismissEditTip={() => setTips((t) => ({ ...t, editOperandTipDismissed: true }))}
+            textExpr={textExpr}
+            textCommitted={textCommitted}
+            lastAnswer={lastAnswer}
+            savedVariables={savedVariables}
+            evalEnv={evalEnv}
+            onTextExprChange={handleTextExprChange}
+            onTextExprSubmit={handleTextExprSubmit}
+            onTextExprClear={handleTextExprClear}
+            onLatexConverted={handleLatexConverted}
+            onFeedback={(k) => feedback(k)}
+            onOpenExport={() => {
+              feedback('toggle');
+              setExportOpen(true);
+            }}
           />
         </div>
 
@@ -860,10 +1036,19 @@ export default function App() {
           }}
           onSelectItem={(item) => {
             feedback('toggle');
-            setCalcState({
-              ...INITIAL_CALC_STATE,
-              currentInput: item.result,
-            });
+            if (/[ΣΠ∫;]|d\/dx|\b(?:sum|prod|int|deriv)\(/i.test(item.expression)) {
+              setCalcState(INITIAL_CALC_STATE);
+              setTextExpr(item.expression);
+              setTextCommitted(false);
+              setComposerOpen(true);
+            } else {
+              setTextExpr('');
+              setTextCommitted(false);
+              setCalcState({
+                ...INITIAL_CALC_STATE,
+                currentInput: item.result,
+              });
+            }
             setReplaceTick((t) => t + 1);
             setHistoryOpen(false);
           }}
@@ -1047,6 +1232,13 @@ export default function App() {
           release={availableRelease}
           onConfirmDownload={handleConfirmUpdateDownload}
         />
+        <ExportCardModal
+          open={exportOpen}
+          onClose={() => setExportOpen(false)}
+          skin={skin}
+          payload={exportPayload}
+          onNotify={showToast}
+        />
 
         {/* Bottom Snackbar Toast */}
         <AnimatePresence>
@@ -1058,7 +1250,7 @@ export default function App() {
               transition={{ duration: 0.16 }}
               role="status"
               aria-live="polite"
-              className="pointer-events-none absolute bottom-5 inset-x-5 z-50 px-4 py-3 rounded-xl shadow-xl font-condensed text-[13px] font-bold tracking-wider uppercase"
+              className="pointer-events-none absolute bottom-5 inset-x-5 z-[60] px-4 py-3 rounded-xl shadow-xl font-condensed text-[13px] font-bold tracking-wider uppercase"
               style={{
                 backgroundColor: skin.toastBg,
                 color: skin.toastText,

@@ -64,6 +64,7 @@ export interface SettingsState {
   immersiveFullscreen: boolean;
   scientificAndConverter: boolean;
   livePreviewOnTop: boolean;
+  showFractionOutput: boolean;
   soundEffects: boolean;
   soundVolume: number; // 0 to 100
   soundProfile: SoundProfile;

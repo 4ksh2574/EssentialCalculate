@@ -1,4 +1,4 @@
-const CACHE_NAME = 'essentialcalc-v2';
+const CACHE_NAME = 'essentialcalc-v5';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -36,9 +36,15 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first so app updates immediately; falls back to cache offline
+  const isNavigation =
+    event.request.mode === 'navigate' ||
+    event.request.destination === 'document' ||
+    url.pathname.endsWith('/') ||
+    url.pathname.endsWith('.html');
+
+  // Network-first (no-store on HTML navigations) so GitHub Pages updates appear immediately
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, isNavigation ? { cache: 'no-store' } : undefined)
       .then((res) => {
         if (res && res.status === 200) {
           const copy = res.clone();

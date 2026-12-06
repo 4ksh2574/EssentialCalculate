@@ -20,18 +20,13 @@ if (hasPersistentKeystore) {
   const storePassword = process.env.ANDROID_KEYSTORE_PASSWORD || 'android';
   const keyAlias = process.env.ANDROID_KEY_ALIAS || 'androiddebugkey';
   const keyPassword = process.env.ANDROID_KEY_PASSWORD || storePassword;
-  const storeType = process.env.SIGNING_STORE_TYPE || '';
-
   const propsLines = [
     'storeFile=persistent-signing.keystore',
     `storePassword=${storePassword}`,
     `keyAlias=${keyAlias}`,
     `keyPassword=${keyPassword}`,
+    '',
   ];
-  if (storeType) {
-    propsLines.push(`storeType=${storeType}`);
-  }
-  propsLines.push('');
   fs.writeFileSync(path.join(androidDir, 'keystore.properties'), propsLines.join('\n'), 'utf8');
   console.log('Configured persistent Android APK signing properties');
 }
@@ -65,13 +60,10 @@ if (persistentKeystorePropsFile.exists()) {
     signingConfigs {
         persistent {
             if (persistentKeystoreProps.containsKey('storeFile')) {
-                storeFile file(persistentKeystoreProps['storeFile'])
-                storePassword persistentKeystoreProps['storePassword']
-                keyAlias persistentKeystoreProps['keyAlias']
-                keyPassword persistentKeystoreProps['keyPassword']
-                if (persistentKeystoreProps.containsKey('storeType')) {
-                    storeType persistentKeystoreProps['storeType']
-                }
+                storeFile file(persistentKeystoreProps.getProperty('storeFile'))
+                storePassword persistentKeystoreProps.getProperty('storePassword')
+                keyAlias persistentKeystoreProps.getProperty('keyAlias')
+                keyPassword persistentKeystoreProps.getProperty('keyPassword')
             }
         }
     }`);

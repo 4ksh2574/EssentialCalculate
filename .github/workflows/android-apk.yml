@@ -68,7 +68,7 @@ jobs:
           node --input-type=module -e "import sharp from 'sharp'; await sharp('resources/icon.svg').resize(1024, 1024).png().toFile('resources/icon.png')"
 
       - name: Generate Android project
-        run: npx cap add android
+        run: rm -rf android && npx cap add android
 
       - name: Generate native launcher icons
         run: npx capacitor-assets generate --android
@@ -79,18 +79,11 @@ jobs:
       - name: Prepare persistent APK signing keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_TYPE: ${{ secrets.ANDROID_KEYSTORE_TYPE }}
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/persistent-signing.keystore
-            echo "SIGNING_MODE=custom" >> "$GITHUB_ENV"
-            if [ -n "$ANDROID_KEYSTORE_TYPE" ]; then
-              echo "SIGNING_STORE_TYPE=$ANDROID_KEYSTORE_TYPE" >> "$GITHUB_ENV"
-            fi
           else
             cp .github/signing/ci-debug.p12 android/app/persistent-signing.keystore
-            echo "SIGNING_MODE=ci-debug" >> "$GITHUB_ENV"
-            echo "SIGNING_STORE_TYPE=PKCS12" >> "$GITHUB_ENV"
           fi
 
       - name: Configure Android version, persistent signing & immersive fullscreen
@@ -104,7 +97,7 @@ jobs:
 
       - name: Build consistently signed APK
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
 
       - name: Verify APK signing certificate fingerprint
         run: |

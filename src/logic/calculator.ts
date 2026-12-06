@@ -8,6 +8,7 @@ import {
   permutation,
   solveEquationTokens,
 } from './solver';
+import { FractionRepresentation, stringDecimalToFraction } from './fractions';
 
 export interface CalcState {
   tokens: string[];
@@ -377,6 +378,19 @@ export function selectExpressionToken(state: CalcState, tokenIndex: number): Cal
   };
 }
 
+function extractFractionFromText(text: string | null | undefined): FractionRepresentation | null {
+  if (!text) return null;
+  const trimmed = text.trim();
+  const eqIdx = trimmed.indexOf('=');
+  if (eqIdx !== -1) {
+    // Only extract if single-value answer (no comma-separated multiple roots)
+    const rhs = trimmed.slice(eqIdx + 1).trim();
+    if (rhs.includes(',')) return null;
+    return stringDecimalToFraction(rhs);
+  }
+  return stringDecimalToFraction(trimmed);
+}
+
 export function getDisplayParts(
   state: CalcState,
   angleUnit: AngleUnit,
@@ -389,6 +403,7 @@ export function getDisplayParts(
   previewResult: string | null;
   hasEditableExpression: boolean;
   solvedAnswers: string[];
+  fraction: FractionRepresentation | null;
 } {
   if (state.error) {
     return {
@@ -408,6 +423,7 @@ export function getDisplayParts(
       previewResult: null,
       hasEditableExpression: false,
       solvedAnswers: [],
+      fraction: null,
     };
   }
 
@@ -447,6 +463,7 @@ export function getDisplayParts(
       previewResult: null,
       hasEditableExpression: exprParts.some((t) => t.isEditableNumber),
       solvedAnswers: state.solvedAnswers ?? [],
+      fraction: extractFractionFromText(state.evaluatedResult),
     };
   }
 
@@ -542,6 +559,7 @@ export function getDisplayParts(
     previewResult,
     hasEditableExpression: exprTokens.some((t) => t.isEditableNumber),
     solvedAnswers: [],
+    fraction: isMutedZero ? null : extractFractionFromText(mainValue),
   };
 }
 

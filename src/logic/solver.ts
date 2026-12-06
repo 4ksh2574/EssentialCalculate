@@ -43,6 +43,7 @@ const FUNC_TOKENS = new Set([
   '√(',
   '10^(',
   'e^(',
+  'ABS(',
 ]);
 
 export function isVariableToken(tok: string): boolean {
@@ -334,6 +335,8 @@ function applyFuncValue(name: string, arg: number, angleUnit: AngleUnit): number
       return Math.pow(10, arg);
     case 'e^':
       return Math.exp(arg);
+    case 'ABS':
+      return Math.abs(arg);
     default:
       return NaN;
   }

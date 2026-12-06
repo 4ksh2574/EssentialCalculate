@@ -5,17 +5,11 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
-  const pkgPath = path.resolve(__dirname, 'package.json');
+  const pkgPath = path.resolve(import.meta.dirname, 'package.json');
   const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-  const appVersion = String(pkg.version || '1.0.1');
+  const appVersion = String(pkg.version || '1.0.4');
 
-  const repo = process.env.GITHUB_REPOSITORY?.split('/')[1];
-  const base =
-    process.env.CAPACITOR_BUILD === 'true'
-      ? '/'
-      : process.env.GITHUB_ACTIONS && repo && !repo.endsWith('.github.io')
-        ? `/${repo}/`
-        : '/';
+  const base = './';
 
   const githubRepository =
     process.env.VITE_GITHUB_REPOSITORY ||
