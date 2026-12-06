@@ -1,5 +1,14 @@
 # Essential Calculate — Changelog
 
+## [1.0.6] — 2026-12-06
+
+Automated Android APK build release (v1.0.6).
+
+### Release
+- Version: 1.0.6
+- Tag: v1.0.6
+- Android versionCode: 10006
+
 ## [1.0.5] — 2026-12-06
 
 Automated Android APK build release (v1.0.5).
