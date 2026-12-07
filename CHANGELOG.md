@@ -1,5 +1,14 @@
 # Essential Calculate — Changelog
 
+## [1.0.7] — 2026-12-07
+
+Automated Android APK build release (v1.0.7).
+
+### Release
+- Version: 1.0.7
+- Tag: v1.0.7
+- Android versionCode: 10007
+
 ## [1.0.6] — 2026-12-06
 
 Automated Android APK build release (v1.0.6).
