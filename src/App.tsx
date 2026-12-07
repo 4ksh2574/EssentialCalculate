@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ALL_SKINS } from './data/skins';
+import { ALL_SKINS, DEFAULT_THEME_WALLPAPERS } from './data/skins';
 import {
-  AppIconId,
   HistoryItem,
   MaterialId,
   SettingsState,
@@ -38,19 +37,14 @@ import {
   isMobileOrApkContext,
   isTopLevelWindow,
 } from './utils/fullscreen';
-import { usePWAInstall } from './utils/usePWAInstall';
 import { CalculatorView } from './components/CalculatorView';
+import { SciDrawerTab } from './components/ExpressionInputBar';
 import { ConverterView } from './components/ConverterView';
 import { DunesdayModalView, DunesdayShowcaseModal } from './components/DunesdayShowcaseModal';
 import { HistorySheet } from './components/HistorySheet';
 import { SettingsSheet } from './components/SettingsSheet';
 import { SkinStoreView } from './components/SkinStoreView';
-import {
-  QuickTileModal,
-  QuickTileOverlay,
-  RateModal,
-  WidgetsModal,
-} from './components/WidgetsAndRateModals';
+import { QuickTileOverlay } from './components/WidgetsAndRateModals';
 import { UpdateNotifierModal } from './components/UpdateNotifierModal';
 import { ExportCardModal } from './components/ExportCardModal';
 import { CreatorEasterEggModal } from './components/CreatorEasterEggModal';
@@ -94,6 +88,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   liteEffectsMode: false,
   angleUnit: 'DEG',
   unlockedItems: [],
+  themeWallpapers: { ...DEFAULT_THEME_WALLPAPERS },
   autoCheckUpdates: true,
   githubRepo: DEFAULT_GITHUB_REPO,
 };
@@ -140,6 +135,10 @@ export default function App() {
     if (!merged.githubRepo?.trim()) {
       merged.githubRepo = DEFAULT_GITHUB_REPO;
     }
+    merged.themeWallpapers = {
+      ...DEFAULT_THEME_WALLPAPERS,
+      ...(merged.themeWallpapers ?? {}),
+    };
     return merged;
   });
 
@@ -168,20 +167,18 @@ export default function App() {
     initialLaunchMode?.initialScreen ?? 'calculator',
   );
   const [sciOpen, setSciOpen] = useState(false);
+  const [sciTab, setSciTab] = useState<SciDrawerTab>('sci');
   const [varsOpen, setVarsOpen] = useState(false);
-  const [composerOpen, setComposerOpen] = useState(false);
   const [solveTargetVar, setSolveTargetVar] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [widgetsOpen, setWidgetsOpen] = useState(false);
-  const [quickTileModalOpen, setQuickTileModalOpen] = useState(false);
   const [quickTileOverlayOpen, setQuickTileOverlayOpen] = useState(
     initialLaunchMode?.quickTile ?? false,
   );
   const [dunesdayOpen, setDunesdayOpen] = useState(false);
   const [dunesdayView, setDunesdayView] = useState<DunesdayModalView>('hub');
-  const [previewSkinId, setPreviewSkinId] = useState<'reckoning' | 'mirage' | null>(null);
-  const [rateOpen, setRateOpen] = useState(false);
+  const [previewSkinId, setPreviewSkinId] = useState<'reckoning' | 'mirage' | 'vice6' | null>(null);
+  const [previewWallpaperId, setPreviewWallpaperId] = useState<string | null>(null);
   const [updateChecking, setUpdateChecking] = useState(false);
   const [lastUpdateResult, setLastUpdateResult] = useState<UpdateCheckResult | null>(null);
   const [availableRelease, setAvailableRelease] = useState<UpdateReleaseInfo | null>(null);
@@ -196,7 +193,6 @@ export default function App() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [clipboardCache, setClipboardCache] = useState<string>('175');
 
-  const pwaInstall = usePWAInstall();
   const calcStateRef = useRef(calcState);
   calcStateRef.current = calcState;
 
@@ -211,11 +207,13 @@ export default function App() {
   const effectiveSkinId = previewSkinId ?? settings.skin;
   const skin = ALL_SKINS[effectiveSkinId] || ALL_SKINS.newsprint;
   const activeSoundProfile =
-    previewSkinId === 'reckoning'
-      ? 'reckoning'
-      : previewSkinId === 'mirage'
-        ? 'mirage'
-        : settings.soundProfile;
+    previewSkinId === 'vice6'
+      ? 'vice6'
+      : previewSkinId === 'reckoning'
+        ? 'reckoning'
+        : previewSkinId === 'mirage'
+          ? 'mirage'
+          : settings.soundProfile;
 
   // Register lightweight service worker cleanly once
   useEffect(() => {
@@ -410,20 +408,27 @@ export default function App() {
   );
 
   const applySkinWithThemeAudio = useCallback(
-    (skinId: SkinId, replayIntro = false) => {
+    (skinId: SkinId, replayIntro = false, wallpaperId?: string | null) => {
       const themeSound = getSkinSoundProfile(skinId);
       setPreviewSkinId(null);
+      setPreviewWallpaperId(null);
       setSettings((s) => ({
         ...s,
         skin: skinId,
         soundProfile:
           themeSound ??
-          (s.soundProfile === 'reckoning' || s.soundProfile === 'mirage'
+          (s.soundProfile === 'reckoning' ||
+          s.soundProfile === 'mirage' ||
+          s.soundProfile === 'vice6'
             ? getMaterialSoundProfile(s.material)
             : s.soundProfile),
         unlockedItems: s.unlockedItems.includes(skinId)
           ? s.unlockedItems
           : [...s.unlockedItems, skinId],
+        themeWallpapers:
+          wallpaperId !== undefined && wallpaperId !== null
+            ? { ...(s.themeWallpapers ?? {}), [skinId]: wallpaperId }
+            : s.themeWallpapers,
       }));
       if (replayIntro && settings.launchAnimation) {
         setShowLaunchIntro(true);
@@ -431,6 +436,20 @@ export default function App() {
       showToast(`APPLIED ${ALL_SKINS[skinId].name} THEME`);
     },
     [settings.launchAnimation, showToast],
+  );
+
+  const handleSelectThemeWallpaper = useCallback(
+    (skinId: SkinId, wallpaperId: string) => {
+      feedback('toggle');
+      setSettings((s) => ({
+        ...s,
+        themeWallpapers: {
+          ...(s.themeWallpapers ?? {}),
+          [skinId]: wallpaperId,
+        },
+      }));
+    },
+    [feedback],
   );
 
   const handleDigit = useCallback(
@@ -728,11 +747,8 @@ export default function App() {
         activeScreen !== 'calculator' ||
         historyOpen ||
         settingsOpen ||
-        widgetsOpen ||
-        quickTileModalOpen ||
         quickTileOverlayOpen ||
         dunesdayOpen ||
-        rateOpen ||
         updateModalOpen ||
         exportOpen ||
         easterEggOpen
@@ -783,11 +799,8 @@ export default function App() {
     activeScreen,
     historyOpen,
     settingsOpen,
-    widgetsOpen,
-    quickTileModalOpen,
     quickTileOverlayOpen,
     dunesdayOpen,
-    rateOpen,
     updateModalOpen,
     exportOpen,
     easterEggOpen,
@@ -866,28 +879,34 @@ export default function App() {
             tips={tips}
             showLaunchIntro={showLaunchIntro}
             sciOpen={sciOpen}
+            sciTab={sciTab}
             varsOpen={varsOpen}
-            composerOpen={composerOpen}
             solveTargetVar={solveTargetVar}
             evaluateTick={evaluateTick}
             clearTick={clearTick}
             replaceTick={replaceTick}
             previewSkinId={previewSkinId}
+            previewWallpaperId={previewWallpaperId}
             onApplyPreview={() => {
               if (previewSkinId) {
                 feedback('equals');
-                applySkinWithThemeAudio(previewSkinId, true);
+                applySkinWithThemeAudio(previewSkinId, true, previewWallpaperId);
               }
             }}
             onExitPreview={() => {
               feedback('toggle');
               setPreviewSkinId(null);
+              setPreviewWallpaperId(null);
             }}
             onSecretSceneReveal={() => {
               playCalcSound(
                 settings.soundEffects,
                 Math.max(settings.soundVolume, 45),
-                skin.id === 'mirage' ? 'mirage' : 'reckoning',
+                skin.id === 'vice6'
+                  ? 'vice6'
+                  : skin.id === 'mirage'
+                    ? 'mirage'
+                    : 'reckoning',
                 'secret',
               );
               triggerHaptic(settings.hapticFeedback, settings.hapticIntensity, true);
@@ -896,17 +915,10 @@ export default function App() {
               feedback('toggle');
               setSciOpen((v) => !v);
             }}
+            onChangeSciTab={(tab) => setSciTab(tab)}
             onToggleVars={() => {
               feedback('toggle');
               setVarsOpen((v) => !v);
-            }}
-            onToggleComposer={() => {
-              feedback('toggle');
-              setComposerOpen((v) => !v);
-            }}
-            onCloseComposer={() => {
-              feedback('toggle');
-              setComposerOpen(false);
             }}
             onCycleSolveTargetVar={handleCycleSolveTargetVar}
             onOpenHistory={() => {
@@ -995,10 +1007,11 @@ export default function App() {
                   setDunesdayView(view);
                   setDunesdayOpen(true);
                 }}
-                onUnlockAndApplySkin={(skinId: SkinId) => {
+                onUnlockAndApplySkin={(skinId: SkinId, wallpaperId?: string) => {
                   feedback('equals');
-                  applySkinWithThemeAudio(skinId, true);
+                  applySkinWithThemeAudio(skinId, true, wallpaperId);
                 }}
+                onSelectThemeWallpaper={handleSelectThemeWallpaper}
                 onUnlockMaterial={(materialId: MaterialId) => {
                   feedback('equals');
                   const key = `mat-${materialId}`;
@@ -1012,25 +1025,6 @@ export default function App() {
                       : [...s.unlockedItems, key],
                   }));
                   showToast(`ENABLED ${materialId.toUpperCase()} MATERIAL & SOUND`);
-                }}
-                onUnlockEverything={() => {
-                  feedback('equals');
-                  setSettings((s) => ({
-                    ...s,
-                    unlockedItems: [
-                      'mirage',
-                      'reckoning',
-                      'matcha',
-                      'frost',
-                      'velvet',
-                      'mat-chrome',
-                      'mat-glass',
-                      'mat-wood',
-                      'mat-neon',
-                      'mat-mechanical',
-                    ],
-                  }));
-                  showToast('ENABLED ALL SKINS & MATERIALS');
                 }}
               />
             </div>
@@ -1054,7 +1048,8 @@ export default function App() {
               setCalcState(INITIAL_CALC_STATE);
               setTextExpr(item.expression);
               setTextCommitted(false);
-              setComposerOpen(true);
+              setSciTab('equation');
+              setSciOpen(true);
             } else {
               setTextExpr('');
               setTextCommitted(false);
@@ -1082,17 +1077,6 @@ export default function App() {
             feedback('toggle');
             setSettingsOpen(false);
             setActiveScreen('store');
-          }}
-          onOpenDunesday={() => {
-            feedback('toggle');
-            setSettingsOpen(false);
-            setDunesdayView('hub');
-            setDunesdayOpen(true);
-          }}
-          onSelectAppIcon={(iconId: AppIconId) => {
-            feedback('toggle');
-            setSettings((s) => ({ ...s, appIcon: iconId }));
-            showToast(`APP ICON UPDATED TO ${iconId.toUpperCase()}`);
           }}
           onUpdateSettings={(patch) => {
             feedback('toggle');
@@ -1126,18 +1110,6 @@ export default function App() {
             });
             showToast('TIPS RESET');
           }}
-          onAddQuickTile={() => {
-            feedback('toggle');
-            setQuickTileModalOpen(true);
-          }}
-          onOpenWidgets={() => {
-            feedback('toggle');
-            setWidgetsOpen(true);
-          }}
-          onOpenRate={() => {
-            feedback('toggle');
-            setRateOpen(true);
-          }}
           updateChecking={updateChecking}
           updateStatusText={
             updateChecking
@@ -1164,23 +1136,25 @@ export default function App() {
           }}
         />
 
-        {/* Dunesday / Reckoning / Mirage Interactive Showcase Modal */}
+        {/* Limited & Special Edition Showcase Modal (Vice VI / Dunesday) */}
         <DunesdayShowcaseModal
           open={dunesdayOpen}
           view={dunesdayView}
           onChangeView={setDunesdayView}
           onClose={() => setDunesdayOpen(false)}
-          onStartLivePreview={(id) => {
+          selectedWallpapers={settings.themeWallpapers}
+          onStartLivePreview={(id, wallpaperId) => {
             setDunesdayOpen(false);
             setSettingsOpen(false);
             setActiveScreen('calculator');
             setPreviewSkinId(id);
+            setPreviewWallpaperId(wallpaperId ?? null);
           }}
-          onApplySkin={(id) => {
+          onApplySkin={(id, wallpaperId) => {
             setDunesdayOpen(false);
             setSettingsOpen(false);
             setActiveScreen('calculator');
-            applySkinWithThemeAudio(id, true);
+            applySkinWithThemeAudio(id, true, wallpaperId);
           }}
           onEnableBoth={() => {
             setDunesdayOpen(false);
@@ -1194,24 +1168,6 @@ export default function App() {
           hapticIntensity={settings.hapticIntensity}
         />
 
-        {/* Quick Tile Setup & Compact Quick Tile Mode Overlay */}
-        <QuickTileModal
-          open={quickTileModalOpen}
-          onClose={() => setQuickTileModalOpen(false)}
-          skin={skin}
-          appIcon={settings.appIcon}
-          isInstallable={pwaInstall.isInstallable}
-          isInstalled={pwaInstall.isInstalled}
-          isIOS={pwaInstall.isIOS}
-          onInstallApp={pwaInstall.install}
-          onOpenQuickTileOverlay={() => {
-            setSettingsOpen(false);
-            setActiveScreen('calculator');
-            setQuickTileOverlayOpen(true);
-          }}
-          onNotify={showToast}
-        />
-
         <QuickTileOverlay
           open={quickTileOverlayOpen}
           skin={skin}
@@ -1221,22 +1177,6 @@ export default function App() {
           }}
           onCopy={handleCopyAnswer}
           onPlaySound={(k) => feedback(k)}
-        />
-
-        {/* Widgets & Rate Modals */}
-        <WidgetsModal
-          open={widgetsOpen}
-          onClose={() => setWidgetsOpen(false)}
-          skin={skin}
-        />
-        <RateModal
-          open={rateOpen}
-          onClose={() => setRateOpen(false)}
-          skin={skin}
-          onSubmitRating={(stars) => {
-            feedback('equals');
-            showToast(`THANKS FOR THE ${stars}-STAR RATING!`);
-          }}
         />
         <UpdateNotifierModal
           open={updateModalOpen}

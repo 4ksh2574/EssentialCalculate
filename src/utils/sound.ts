@@ -9,6 +9,7 @@ const POP_NOTES = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 880.0, 783.99,
 const MELLOW_NOTES = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
 const RECKONING_SCALE = [146.83, 155.56, 174.61, 220.0, 233.08, 293.66];
 const MIRAGE_SCALE = [220.0, 233.08, 277.18, 293.66, 329.63, 440.0];
+const VICE6_NOTES = [293.66, 349.23, 440.0, 523.25, 659.25, 587.33];
 const CHROME_NOTES = [880.0, 987.77, 1174.66, 1318.51, 1479.98];
 const GLASS_NOTES = [1046.5, 1174.66, 1318.51, 1567.98, 1760.0];
 const WOOD_NOTES = [329.63, 392.0, 440.0, 523.25, 587.33];
@@ -17,6 +18,7 @@ export const SOUND_PROFILE_LABELS: Record<SoundProfile, string> = {
   pop: 'POP',
   mellow: 'MELLOW',
   typewriter: 'TYPEWRITER',
+  vice6: 'VICE VI',
   reckoning: 'RECKONING',
   mirage: 'MIRAGE',
   chrome: 'CHROME',
@@ -30,8 +32,9 @@ export const SOUND_DESCRIPTIONS: Record<SoundProfile, string> = {
   pop: 'Bubbly pops that play a melody as you type',
   mellow: 'Soft, warm marimba tones',
   typewriter: 'Crisp mechanical keystrokes',
+  vice6: '80s Miami analog synth plucks & neon Vice brass chord',
   reckoning: 'Doomsday clockwork escapement ticks & cinematic brass chime',
-  mirage: 'Desert frame-drum taps with shifting sand shimmer',
+  mirage: 'Arrakis desert Thumper pulse & shimmering spice chime',
   chrome: 'Cold brushed-steel metallic bell partials',
   glass: 'Delicate crystalline harmonic pings',
   wood: 'Hollow warm rosewood marimba knocks',
@@ -82,6 +85,127 @@ export function playCalcSound(
 
   const gainLevel = Math.max(0.01, Math.min(1, volume / 100)) * 0.25;
   const now = ctx.currentTime;
+
+  // 0. VICE VI (80s Miami Vice analog Juno-style synthwave keys & brass pad)
+  if (profile === 'vice6') {
+    if (kind === 'equals' || kind === 'secret') {
+      const sub = ctx.createOscillator();
+      const subG = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(kind === 'secret' ? 110 : 98, now);
+      sub.frequency.exponentialRampToValueAtTime(55, now + 0.48);
+      subG.gain.setValueAtTime(gainLevel * 1.15, now);
+      subG.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+      sub.connect(subG);
+      subG.connect(ctx.destination);
+      sub.start(now);
+      sub.stop(now + 0.54);
+
+      const synthVoices =
+        kind === 'secret'
+          ? [174.61, 220.0, 261.63, 329.63, 392.0]
+          : [174.61, 220.0, 261.63, 329.63];
+      synthVoices.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const lp = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        const t = now + idx * 0.025;
+        osc.type = 'sawtooth';
+        osc.detune.value = idx % 2 === 0 ? -7 : 7;
+        osc.frequency.setValueAtTime(f, t);
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(420, t);
+        lp.frequency.linearRampToValueAtTime(2800, t + 0.07);
+        lp.frequency.exponentialRampToValueAtTime(680, t + 0.48);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(gainLevel * 0.34, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.52);
+        osc.connect(lp);
+        lp.connect(g);
+        g.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.54);
+      });
+      return;
+    }
+
+    if (kind === 'clear') {
+      // Analog cassette tape-stop synth sweep
+      const osc = ctx.createOscillator();
+      const lp = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(460, now);
+      osc.frequency.exponentialRampToValueAtTime(92, now + 0.16);
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1900, now);
+      lp.frequency.exponentialRampToValueAtTime(280, now + 0.16);
+      g.gain.setValueAtTime(gainLevel * 0.72, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.18);
+      return;
+    }
+
+    if (kind === 'operator') {
+      // 80s LinnDrum-inspired gated rim/snare snap
+      const snap = ctx.createBufferSource();
+      snap.buffer = getNoiseBuffer(ctx);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2400, now);
+      bp.Q.value = 1.9;
+      const sg = ctx.createGain();
+      sg.gain.setValueAtTime(gainLevel * 0.95, now);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      snap.connect(bp);
+      bp.connect(sg);
+      sg.connect(ctx.destination);
+      snap.start(now);
+      snap.stop(now + 0.06);
+
+      const tone = ctx.createOscillator();
+      const tg = ctx.createGain();
+      tone.type = 'triangle';
+      tone.frequency.setValueAtTime(523.25, now);
+      tg.gain.setValueAtTime(gainLevel * 0.45, now);
+      tg.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      tone.connect(tg);
+      tg.connect(ctx.destination);
+      tone.start(now);
+      tone.stop(now + 0.09);
+      return;
+    }
+
+    // Digits & toggles: warm Juno chorus arpeggio pluck
+    const freq = kind === 'toggle' ? 783.99 : VICE6_NOTES[noteIndex++ % VICE6_NOTES.length];
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const lp = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    osc1.type = 'sawtooth';
+    osc2.type = 'triangle';
+    osc1.frequency.setValueAtTime(freq, now);
+    osc2.frequency.setValueAtTime(freq * 1.005, now);
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(2600, now);
+    lp.frequency.exponentialRampToValueAtTime(480, now + 0.095);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(gainLevel * 0.55, now + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    osc1.connect(lp);
+    osc2.connect(lp);
+    lp.connect(g);
+    g.connect(ctx.destination);
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + 0.12);
+    osc2.stop(now + 0.12);
+    return;
+  }
 
   // 1. RECKONING (Doomsday film clockwork tick-tock + dark cinematic brass horn & cathedral chime)
   if (profile === 'reckoning') {

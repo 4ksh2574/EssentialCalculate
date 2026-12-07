@@ -3,6 +3,7 @@ export type SkinId =
   | 'newsprint'
   | 'charcoal'
   | 'blueprint'
+  | 'vice6'
   | 'mirage'
   | 'reckoning'
   | 'matcha'
@@ -15,6 +16,7 @@ export type SoundProfile =
   | 'pop'
   | 'mellow'
   | 'typewriter'
+  | 'vice6'
   | 'reckoning'
   | 'mirage'
   | 'chrome'
@@ -55,6 +57,13 @@ export interface HistoryItem {
   timestamp: number;
 }
 
+export interface ThemeWallpaperOption {
+  id: string;
+  label: string;
+  src: string | null;
+  objectPosition?: string;
+}
+
 export interface SettingsState {
   skin: SkinId;
   material: MaterialId;
@@ -73,6 +82,7 @@ export interface SettingsState {
   liteEffectsMode: boolean;
   angleUnit: AngleUnit;
   unlockedItems: string[];
+  themeWallpapers?: Partial<Record<SkinId, string>>;
   autoCheckUpdates: boolean;
   githubRepo: string;
 }

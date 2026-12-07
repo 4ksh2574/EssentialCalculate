@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Clock, SlidersHorizontal, X, ArrowLeftRight, LineChart, Share } from 'lucide-react';
+import { getThemeWallpaper } from '../data/skins';
 import {
   SettingsState,
   SkinTheme,
@@ -17,13 +18,13 @@ import { stringDecimalToFraction } from '../logic/fractions';
 import { evaluateTextExpression, restoreOriginalVariableNames } from '../logic/mathText';
 import { DotMatrixDisplay } from './DotMatrixDisplay';
 import { EquationGraphPanel } from './EquationGraphPanel';
-import { ExpressionInputBar } from './ExpressionInputBar';
+import { ExpressionInputBar, SciDrawerTab } from './ExpressionInputBar';
 import {
   MirageDunesOverlay,
-  MirageSandwormArt,
   ReckoningClockOverlay,
-  ReckoningMaskArt,
   ThemeLaunchSplash,
+  ViceLogoArt,
+  ViceMiamiOverlay,
 } from './ReckoningAndMirageScenes';
 
 interface CalculatorViewProps {
@@ -33,20 +34,20 @@ interface CalculatorViewProps {
   tips: TipsState;
   showLaunchIntro: boolean;
   sciOpen: boolean;
+  sciTab: SciDrawerTab;
   varsOpen: boolean;
-  composerOpen: boolean;
   solveTargetVar: string | null;
   evaluateTick: number;
   clearTick: number;
   replaceTick: number;
-  previewSkinId?: 'reckoning' | 'mirage' | null;
+  previewSkinId?: 'reckoning' | 'mirage' | 'vice6' | null;
+  previewWallpaperId?: string | null;
   onApplyPreview?: () => void;
   onExitPreview?: () => void;
   onSecretSceneReveal?: () => void;
   onToggleSci: () => void;
+  onChangeSciTab: (tab: SciDrawerTab) => void;
   onToggleVars: () => void;
-  onToggleComposer: () => void;
-  onCloseComposer: () => void;
   onCycleSolveTargetVar: (varsInExpr: string[]) => void;
   onOpenHistory: () => void;
   onOpenConverter: () => void;
@@ -122,20 +123,20 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   tips,
   showLaunchIntro,
   sciOpen,
+  sciTab,
   varsOpen,
-  composerOpen,
   solveTargetVar,
   evaluateTick,
   clearTick,
   replaceTick,
   previewSkinId,
+  previewWallpaperId,
   onApplyPreview,
   onExitPreview,
-  onSecretSceneReveal,
+  onSecretSceneReveal: _onSecretSceneReveal,
   onToggleSci,
+  onChangeSciTab,
   onToggleVars,
-  onToggleComposer,
-  onCloseComposer,
   onCycleSolveTargetVar,
   onOpenHistory,
   onOpenConverter,
@@ -172,13 +173,11 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   const [pressedSciKey, setPressedSciKey] = useState<string | null>(null);
   const [clearPulse, setClearPulse] = useState(false);
   const [burstEvent, setBurstEvent] = useState<BurstEvent | null>(null);
-  const [secretActive, setSecretActive] = useState(false);
   const [graphVisible, setGraphVisible] = useState(true);
+  const [viceSkyMood, setViceSkyMood] = useState(0);
 
   const pasteTimerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
-  const secretTimerRef = useRef<number | null>(null);
-  const heldSecretRef = useRef(false);
   const burstTimerRef = useRef<number | null>(null);
   const burstCounterRef = useRef(0);
   const prevEvalTickRef = useRef(evaluateTick);
@@ -321,44 +320,12 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   }, [clearTick]);
 
   useEffect(() => {
-    setSecretActive(false);
-  }, [skin.id]);
-
-  useEffect(() => {
     return () => {
       if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
       if (pasteTimerRef.current) window.clearTimeout(pasteTimerRef.current);
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
-      if (secretTimerRef.current) window.clearTimeout(secretTimerRef.current);
     };
   }, []);
-
-  const revealSecretScene = () => {
-    setSecretActive(true);
-    onSecretSceneReveal?.();
-  };
-
-  const startSecretHold = (e: React.PointerEvent) => {
-    e.stopPropagation();
-    heldSecretRef.current = false;
-    if (secretTimerRef.current) window.clearTimeout(secretTimerRef.current);
-    secretTimerRef.current = window.setTimeout(() => {
-      heldSecretRef.current = true;
-      revealSecretScene();
-      secretTimerRef.current = null;
-    }, 240);
-  };
-
-  const endSecretHold = (e: React.PointerEvent) => {
-    e.stopPropagation();
-    if (secretTimerRef.current) {
-      window.clearTimeout(secretTimerRef.current);
-      secretTimerRef.current = null;
-    }
-    if (heldSecretRef.current) {
-      setSecretActive(false);
-    }
-  };
 
   const handleKeyPress = (_id: string, action: () => void) => {
     action();
@@ -434,7 +401,6 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
     !previewSkinId &&
     !tips.pasteTipDismissed &&
     !hasTextMode &&
-    !composerOpen &&
     display.expressionTokens.length === 0 &&
     display.isMutedZero &&
     !sciOpen &&
@@ -459,18 +425,29 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
 
   const isReckoning = skin.id === 'reckoning';
   const isMirage = skin.id === 'mirage';
+  const isVice6 = skin.id === 'vice6';
 
-  const radialBackdrop = isReckoning
-    ? 'radial-gradient(circle at 50% 40%, #143D25 0%, #091F12 58%, #040D07 100%)'
-    : isMirage
-      ? 'radial-gradient(circle at 50% 38%, #7E3014 0%, #4E1D0C 60%, #280D04 100%)'
-      : skin.id === 'charcoal'
-        ? 'radial-gradient(circle at 50% 36%, #232323 0%, #151515 58%, #0E0E0E 100%)'
-        : skin.id === 'newsprint'
-          ? 'radial-gradient(circle at 50% 36%, #FAF7EE 0%, #F4F0E6 65%, #ECE6D8 100%)'
-          : skin.isBlueprint
-            ? 'radial-gradient(circle at 50% 38%, rgba(255,255,255,0.06) 0%, transparent 56%, rgba(4,16,58,0.42) 100%)'
-            : undefined;
+  const activeWallpaper = getThemeWallpaper(
+    skin.id,
+    previewSkinId === skin.id && previewWallpaperId
+      ? previewWallpaperId
+      : settings.themeWallpapers?.[skin.id],
+  );
+  const hasPhotoWallpaper = Boolean(activeWallpaper?.src);
+
+  const radialBackdrop = isVice6
+    ? 'radial-gradient(circle at 50% 62%, rgba(255,70,162,0.22) 0%, rgba(147,51,234,0.16) 44%, #090314 100%)'
+    : isReckoning
+      ? 'radial-gradient(circle at 50% 40%, #143D25 0%, #091F12 58%, #040D07 100%)'
+      : isMirage
+        ? 'radial-gradient(circle at 50% 38%, #8F3B18 0%, #3D1508 60%, #1C0702 100%)'
+        : skin.id === 'charcoal'
+          ? 'radial-gradient(circle at 50% 36%, #232323 0%, #151515 58%, #0E0E0E 100%)'
+          : skin.id === 'newsprint'
+            ? 'radial-gradient(circle at 50% 36%, #FAF7EE 0%, #F4F0E6 65%, #ECE6D8 100%)'
+            : skin.isBlueprint
+              ? 'radial-gradient(circle at 50% 38%, rgba(255,255,255,0.06) 0%, transparent 56%, rgba(4,16,58,0.42) 100%)'
+              : undefined;
 
   return (
     <div
@@ -484,12 +461,35 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
       data-skin={skin.id}
       data-material={settings.material}
     >
-      {radialBackdrop && (
-        <div
-          className="pointer-events-none absolute inset-0 z-0"
-          style={{ backgroundImage: radialBackdrop }}
-          aria-hidden="true"
-        />
+      {hasPhotoWallpaper && activeWallpaper?.src ? (
+        <>
+          <img
+            src={activeWallpaper.src}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            className="pointer-events-none absolute inset-0 z-0 w-full h-full object-cover select-none"
+            style={{ objectPosition: activeWallpaper.objectPosition || 'center center' }}
+            data-testid="theme-wallpaper-bg"
+          />
+          <div
+            className="pointer-events-none absolute inset-0 z-0"
+            style={{
+              background: isVice6
+                ? 'linear-gradient(180deg, rgba(14,5,30,0.56) 0%, rgba(16,6,34,0.38) 38%, rgba(14,5,30,0.68) 65%, rgba(10,3,22,0.86) 100%)'
+                : 'linear-gradient(180deg, rgba(4,12,7,0.54) 0%, rgba(5,16,9,0.38) 38%, rgba(4,13,8,0.68) 65%, rgba(3,9,5,0.86) 100%)',
+            }}
+            aria-hidden="true"
+          />
+        </>
+      ) : (
+        radialBackdrop && (
+          <div
+            className="pointer-events-none absolute inset-0 z-0"
+            style={{ backgroundImage: radialBackdrop }}
+            aria-hidden="true"
+          />
+        )
       )}
 
       {/* Top Action Bar */}
@@ -511,7 +511,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
               className="px-4 py-1.5 rounded-full font-condensed text-[12px] font-bold tracking-[0.08em] uppercase shadow-lg whitespace-nowrap cursor-pointer active:scale-95 transition-transform"
               style={{ backgroundColor: skin.accent, color: skin.accentText }}
             >
-              PREVIEWING {previewSkinId.toUpperCase()} • APPLY
+              PREVIEWING {previewSkinId === 'vice6' ? 'VICE VI' : previewSkinId.toUpperCase()} • APPLY
             </button>
 
             <button
@@ -547,13 +547,14 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                     exit={{ opacity: 0, scale: 0.45 }}
                     transition={{ duration: settings.liteEffectsMode ? 0.1 : 0.2, ease: [0.16, 1, 0.3, 1] }}
                     onClick={onToggleSci}
-                    aria-label="Scientific mode"
+                    aria-label="Scientific functions and formula builder"
                     aria-expanded={sciOpen}
                     className="w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-200 active:scale-90 cursor-pointer font-bold text-[18px]"
                     style={{
                       backgroundColor: sciOpen ? skin.accent : 'transparent',
                       color: sciOpen ? skin.accentText : skin.inkMuted,
                     }}
+                    data-testid="toggle-sci-btn"
                   >
                     Σ
                   </motion.button>
@@ -572,21 +573,6 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                 }}
               >
                 x
-              </button>
-
-              <button
-                type="button"
-                onClick={onToggleComposer}
-                aria-label="Formula and equation builder"
-                aria-expanded={composerOpen}
-                className="w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-200 active:scale-90 cursor-pointer font-condensed font-bold italic text-[15px]"
-                style={{
-                  backgroundColor: composerOpen ? skin.accent : 'transparent',
-                  color: composerOpen ? skin.accentText : skin.inkMuted,
-                }}
-                data-testid="toggle-composer-btn"
-              >
-                fx
               </button>
             </div>
 
@@ -639,23 +625,30 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
 
       {/* Display Area */}
       <div className="relative flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col items-center px-5">
-        {/* Theme Live Environments: Reckoning Clock Dial & Mirage Shifting Dunes */}
-        {isReckoning && <ReckoningClockOverlay liteEffectsMode={settings.liteEffectsMode} />}
-        {isMirage && <MirageDunesOverlay />}
+        {/* Theme Live Environments when no photographic wallpaper is selected */}
+        {isReckoning && !hasPhotoWallpaper && (
+          <ReckoningClockOverlay liteEffectsMode={settings.liteEffectsMode} />
+        )}
+        {isMirage && <MirageDunesOverlay liteEffectsMode={settings.liteEffectsMode} />}
+        {isVice6 && !hasPhotoWallpaper && (
+          <ViceMiamiOverlay liteEffectsMode={settings.liteEffectsMode} skyMood={viceSkyMood} />
+        )}
 
         {/* Radial subtle spotlight glow during clear or steady state */}
         <div
           className="pointer-events-none absolute inset-0 transition-opacity duration-300"
           style={{
-            opacity: clearPulse ? 0.65 : isReckoning || isMirage ? 0.25 : 0.18,
+            opacity: clearPulse ? 0.65 : isReckoning || isMirage || isVice6 ? 0.25 : 0.18,
             background: `radial-gradient(circle at 50% 48%, ${
-              isReckoning
-                ? 'rgba(60,232,122,0.22)'
-                : isMirage
-                  ? 'rgba(255,138,43,0.24)'
-                  : skin.isDark
-                    ? 'rgba(255,255,255,0.14)'
-                    : 'rgba(255,255,255,0.78)'
+              isVice6
+                ? 'rgba(255,70,162,0.26)'
+                : isReckoning
+                  ? 'rgba(60,232,122,0.22)'
+                  : isMirage
+                    ? 'rgba(255,146,46,0.24)'
+                    : skin.isDark
+                      ? 'rgba(255,255,255,0.14)'
+                      : 'rgba(255,255,255,0.78)'
             } 0%, transparent 65%)`,
           }}
         />
@@ -685,6 +678,26 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
             />
           )}
         </AnimatePresence>
+
+        {/* Compact interactive GTA VI Emblem when Vice VI theme is active */}
+        {isVice6 && (
+          <motion.button
+            type="button"
+            initial={{ opacity: 0, scale: 0.85 }}
+            animate={{ opacity: 1, scale: 1 }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onFeedback('toggle');
+              setViceSkyMood((m) => (m + 1) % 3);
+            }}
+            aria-label="GTA VI Vice City theme badge — tap to shift Miami sky"
+            title="Tap to cycle Miami sky mood"
+            className="absolute top-1.5 right-5 z-20 p-1 rounded-xl hover:bg-white/10 active:scale-90 transition-all cursor-pointer"
+            data-testid="vice6-mini-logo"
+          >
+            <ViceLogoArt className="w-12 h-7 drop-shadow-[0_2px_8px_rgba(255,70,162,0.55)]" />
+          </motion.button>
+        )}
 
         {/* DEG / RAD Pill Toggle when Scientific Mode is Open */}
         <AnimatePresence>
@@ -883,12 +896,12 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
             isMuted={!hasTextMode && display.isMutedZero}
             baseHeight={
               showGraph
-                ? sciOpen || varsOpen || composerOpen
+                ? sciOpen || varsOpen
                   ? 56
                   : 82
-                : (sciOpen || composerOpen) && varsOpen
+                : sciOpen && varsOpen
                   ? 72
-                  : sciOpen || varsOpen || composerOpen
+                  : sciOpen || varsOpen
                     ? 88
                     : 132
             }
@@ -981,38 +994,6 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
             </button>
           )}
 
-          {/* HOLD HERE Secret Scene Trigger for Reckoning & Mirage */}
-          {(isReckoning || isMirage) && (
-            <button
-              type="button"
-              onPointerDown={startSecretHold}
-              onPointerUp={endSecretHold}
-              onPointerLeave={endSecretHold}
-              onPointerCancel={endSecretHold}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (heldSecretRef.current) {
-                  heldSecretRef.current = false;
-                  return;
-                }
-                if (!secretActive) {
-                  revealSecretScene();
-                } else {
-                  setSecretActive(false);
-                }
-              }}
-              aria-label="Hold here to reveal secret theme scene"
-              className="mt-2.5 px-3 py-1 rounded-full font-condensed text-[11px] font-bold tracking-[0.22em] uppercase cursor-pointer transition-all active:scale-95 z-20"
-              style={{
-                color: isReckoning ? '#E0B96B' : '#FFBA72',
-                backgroundColor: secretActive ? skin.accentSoft : 'transparent',
-              }}
-              data-testid="hold-here-secret"
-            >
-              HOLD HERE
-            </button>
-          )}
-
           {/* Contextual Tip: Hold answer to copy */}
           <AnimatePresence>
             {showCopyTip && (
@@ -1052,54 +1033,22 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
         </div>
         </div>
 
-        {/* Secret Scene Overlay (Reckoning Masked Hood / Mirage Desert Sandworm) */}
-        <AnimatePresence>
-          {secretActive && (isReckoning || isMirage) && (
-            <motion.div
-              initial={{ opacity: 0.2, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              onClick={() => setSecretActive(false)}
-              className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/60 backdrop-blur-[3px] cursor-pointer"
-              data-testid="secret-scene-overlay"
-            >
-              {isReckoning ? (
-                <>
-                  <ReckoningMaskArt className="w-40 h-44 drop-shadow-[0_0_32px_rgba(60,232,122,0.55)]" />
-                  <span className="mt-2 font-condensed text-[14px] font-bold tracking-[0.26em] uppercase text-[#3CE87A]">
-                    THE FINAL HOUR
-                  </span>
-                </>
-              ) : (
-                <>
-                  <MirageSandwormArt className="w-40 h-44 drop-shadow-[0_0_30px_rgba(255,138,43,0.5)]" />
-                  <span className="mt-2 font-condensed text-[14px] font-bold tracking-[0.26em] uppercase text-[#FFAE5C]">
-                    SOMETHING SLEEPS BELOW
-                  </span>
-                </>
-              )}
-              <span className="mt-1 text-[10px] tracking-wider uppercase text-white/55">
-                Tap or release to return
-              </span>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
         {/* Theme-Specific Launch Intro Emblem Animation */}
         <AnimatePresence>
           {showLaunchIntro && <ThemeLaunchSplash skin={skin} />}
         </AnimatePresence>
       </div>
 
-      {/* Collapsible Student-Friendly Equation & Formula Composer */}
+      {/* Curated Scientific & Formula Drawer (Merged under Σ) */}
       <ExpressionInputBar
-        open={composerOpen && !previewSkinId}
+        open={sciOpen && settings.scientificAndConverter && !previewSkinId}
+        activeTab={sciTab}
+        onTabChange={onChangeSciTab}
+        hasActiveTextExpr={hasTextMode}
         value={textExpr}
         onChange={onTextExprChange}
         onSubmit={onTextExprSubmit}
         onClear={onTextExprClear}
-        onClose={onCloseComposer}
         onLatexConverted={onLatexConverted}
         onFeedback={onFeedback}
         activeCalcVars={varsInKeypadExpr}
@@ -1108,140 +1057,125 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
         angleUnit={settings.angleUnit}
         skin={skin}
         liteEffectsMode={settings.liteEffectsMode}
+        sciKeypadNode={
+          <div className="grid grid-cols-7 gap-y-0.5 py-0.5">
+            {/* Row 1 */}
+            {[
+              {
+                id: '2nd',
+                ariaLabel: 'Toggle inverse scientific functions',
+                onClick: () => setSciSecond((v) => !v),
+                content: <ArrowLeftRight className="w-4 h-4" />,
+                color: sciSecond ? skin.accent : skin.inkMuted,
+              },
+              {
+                id: 'x^y',
+                ariaLabel: 'Power x to the y',
+                onClick: () => onScientific('x^y'),
+                content: (
+                  <>
+                    <span>x</span>
+                    <sup className="text-[10px] font-bold ml-0.5" style={{ color: skin.accent }}>
+                      y
+                    </sup>
+                  </>
+                ),
+                color: skin.ink,
+              },
+              {
+                id: '√',
+                ariaLabel: 'Square root',
+                onClick: () => onScientific('√'),
+                content: '√',
+                color: skin.ink,
+              },
+              {
+                id: '(',
+                ariaLabel: 'Open parenthesis',
+                onClick: () => onScientific('('),
+                content: '(',
+                color: skin.ink,
+              },
+              {
+                id: ')',
+                ariaLabel: 'Close parenthesis',
+                onClick: () => onScientific(')'),
+                content: ')',
+                color: skin.ink,
+              },
+              {
+                id: 'nPr',
+                ariaLabel: 'Permutations nPr',
+                onClick: () => onScientific('nPr'),
+                content: (
+                  <span className="font-condensed text-[14px] font-bold tracking-tight">nPr</span>
+                ),
+                color: skin.accent,
+              },
+              {
+                id: 'π',
+                ariaLabel: 'Pi',
+                onClick: () => onScientific('π'),
+                content: 'π',
+                color: skin.ink,
+              },
+            ].map((btn) => (
+              <button
+                key={btn.id}
+                type="button"
+                onPointerDown={() => setPressedSciKey(btn.id)}
+                onPointerUp={() => setPressedSciKey(null)}
+                onPointerLeave={() => setPressedSciKey(null)}
+                onClick={btn.onClick}
+                aria-label={btn.ariaLabel}
+                className="relative h-9 rounded-xl flex items-center justify-center text-[15px] font-semibold transition-transform active:scale-90 cursor-pointer"
+                style={{ color: btn.color }}
+              >
+                <span
+                  className="pointer-events-none absolute inset-1 rounded-xl transition-opacity duration-150"
+                  style={{
+                    backgroundColor: skin.keyPressBg,
+                    opacity: pressedSciKey === btn.id ? 1 : 0,
+                  }}
+                />
+                <span className="relative z-10 flex items-center">{btn.content}</span>
+              </button>
+            ))}
+
+            {/* Row 2 */}
+            {[
+              sciSecond ? { key: 'SIN⁻¹', label: 'SIN⁻¹' } : { key: 'SIN', label: 'SIN' },
+              sciSecond ? { key: 'COS⁻¹', label: 'COS⁻¹' } : { key: 'COS', label: 'COS' },
+              sciSecond ? { key: 'TAN⁻¹', label: 'TAN⁻¹' } : { key: 'TAN', label: 'TAN' },
+              sciSecond ? { key: 'e^', label: 'eˣ' } : { key: 'LN', label: 'LN' },
+              sciSecond ? { key: '10^', label: '10ˣ' } : { key: 'LOG', label: 'LOG' },
+              { key: 'nCr', label: 'nCr', isAccent: true },
+              sciSecond ? { key: 'e', label: 'e' } : { key: '!', label: '!' },
+            ].map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onPointerDown={() => setPressedSciKey(item.key)}
+                onPointerUp={() => setPressedSciKey(null)}
+                onPointerLeave={() => setPressedSciKey(null)}
+                onClick={() => onScientific(item.key)}
+                aria-label={item.key === 'nCr' ? 'Combinations nCr' : item.label}
+                className="relative h-9 rounded-xl flex items-center justify-center font-condensed text-[15px] font-semibold tracking-wide transition-transform active:scale-90 cursor-pointer"
+                style={{ color: item.isAccent ? skin.accent : skin.ink }}
+              >
+                <span
+                  className="pointer-events-none absolute inset-1 rounded-xl transition-opacity duration-150"
+                  style={{
+                    backgroundColor: skin.keyPressBg,
+                    opacity: pressedSciKey === item.key ? 1 : 0,
+                  }}
+                />
+                <span className="relative z-10">{item.label}</span>
+              </button>
+            ))}
+          </div>
+        }
       />
-
-      {/* Expandable Scientific Drawer (2 x 6) */}
-      <AnimatePresence initial={false}>
-        {sciOpen && settings.scientificAndConverter && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: settings.liteEffectsMode ? 0.14 : 0.24, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 overflow-hidden px-4 shrink-0"
-          >
-            <div
-              className="grid grid-cols-7 gap-y-1 py-2 px-1.5 rounded-2xl mb-1"
-              style={{ backgroundColor: skin.sciDrawerBg }}
-            >
-              {/* Row 1 */}
-              {[
-                {
-                  id: '2nd',
-                  ariaLabel: 'Toggle inverse scientific functions',
-                  onClick: () => setSciSecond((v) => !v),
-                  content: <ArrowLeftRight className="w-4 h-4" />,
-                  color: sciSecond ? skin.accent : skin.inkMuted,
-                },
-                {
-                  id: 'x^y',
-                  ariaLabel: 'Power x to the y',
-                  onClick: () => onScientific('x^y'),
-                  content: (
-                    <>
-                      <span>x</span>
-                      <sup className="text-[10px] font-bold ml-0.5" style={{ color: skin.accent }}>
-                        y
-                      </sup>
-                    </>
-                  ),
-                  color: skin.ink,
-                },
-                {
-                  id: '√',
-                  ariaLabel: 'Square root',
-                  onClick: () => onScientific('√'),
-                  content: '√',
-                  color: skin.ink,
-                },
-                {
-                  id: '(',
-                  ariaLabel: 'Open parenthesis',
-                  onClick: () => onScientific('('),
-                  content: '(',
-                  color: skin.ink,
-                },
-                {
-                  id: ')',
-                  ariaLabel: 'Close parenthesis',
-                  onClick: () => onScientific(')'),
-                  content: ')',
-                  color: skin.ink,
-                },
-                {
-                  id: 'nPr',
-                  ariaLabel: 'Permutations nPr',
-                  onClick: () => onScientific('nPr'),
-                  content: (
-                    <span className="font-condensed text-[14px] font-bold tracking-tight">nPr</span>
-                  ),
-                  color: skin.accent,
-                },
-                {
-                  id: 'π',
-                  ariaLabel: 'Pi',
-                  onClick: () => onScientific('π'),
-                  content: 'π',
-                  color: skin.ink,
-                },
-              ].map((btn) => (
-                <button
-                  key={btn.id}
-                  type="button"
-                  onPointerDown={() => setPressedSciKey(btn.id)}
-                  onPointerUp={() => setPressedSciKey(null)}
-                  onPointerLeave={() => setPressedSciKey(null)}
-                  onClick={btn.onClick}
-                  aria-label={btn.ariaLabel}
-                  className="relative h-10 rounded-xl flex items-center justify-center text-[15px] font-semibold transition-transform active:scale-90 cursor-pointer"
-                  style={{ color: btn.color }}
-                >
-                  <span
-                    className="pointer-events-none absolute inset-1 rounded-xl transition-opacity duration-150"
-                    style={{
-                      backgroundColor: skin.keyPressBg,
-                      opacity: pressedSciKey === btn.id ? 1 : 0,
-                    }}
-                  />
-                  <span className="relative z-10 flex items-center">{btn.content}</span>
-                </button>
-              ))}
-
-              {/* Row 2 */}
-              {[
-                sciSecond ? { key: 'SIN⁻¹', label: 'SIN⁻¹' } : { key: 'SIN', label: 'SIN' },
-                sciSecond ? { key: 'COS⁻¹', label: 'COS⁻¹' } : { key: 'COS', label: 'COS' },
-                sciSecond ? { key: 'TAN⁻¹', label: 'TAN⁻¹' } : { key: 'TAN', label: 'TAN' },
-                sciSecond ? { key: 'e^', label: 'eˣ' } : { key: 'LN', label: 'LN' },
-                sciSecond ? { key: '10^', label: '10ˣ' } : { key: 'LOG', label: 'LOG' },
-                { key: 'nCr', label: 'nCr', isAccent: true },
-                sciSecond ? { key: 'e', label: 'e' } : { key: '!', label: '!' },
-              ].map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  onPointerDown={() => setPressedSciKey(item.key)}
-                  onPointerUp={() => setPressedSciKey(null)}
-                  onPointerLeave={() => setPressedSciKey(null)}
-                  onClick={() => onScientific(item.key)}
-                  aria-label={item.key === 'nCr' ? 'Combinations nCr' : item.label}
-                  className="relative h-10 rounded-xl flex items-center justify-center font-condensed text-[15px] font-semibold tracking-wide transition-transform active:scale-90 cursor-pointer"
-                  style={{ color: item.isAccent ? skin.accent : skin.ink }}
-                >
-                  <span
-                    className="pointer-events-none absolute inset-1 rounded-xl transition-opacity duration-150"
-                    style={{
-                      backgroundColor: skin.keyPressBg,
-                      opacity: pressedSciKey === item.key ? 1 : 0,
-                    }}
-                  />
-                  <span className="relative z-10">{item.label}</span>
-                </button>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* Expandable Variables & Constants Drawer */}
       <AnimatePresence initial={false}>
@@ -1440,6 +1374,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                     style={{
                       color: isOp ? skin.accent : isFn ? skin.inkMuted : skin.ink,
                       fontWeight: isOp ? 700 : 600,
+                      textShadow: hasPhotoWallpaper ? '0 2px 10px rgba(0,0,0,0.65)' : undefined,
                     }}
                   >
                     {k.label}

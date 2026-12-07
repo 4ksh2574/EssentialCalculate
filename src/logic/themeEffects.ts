@@ -35,6 +35,7 @@ const VALID_SKINS: ReadonlySet<SkinId> = new Set([
   'newsprint',
   'charcoal',
   'blueprint',
+  'vice6',
   'mirage',
   'reckoning',
   'matcha',
@@ -62,6 +63,7 @@ export function parseLaunchMode(search: string): LaunchMode {
 }
 
 export function getSkinSoundProfile(skinId: SkinId): SoundProfile | null {
+  if (skinId === 'vice6') return 'vice6';
   if (skinId === 'reckoning') return 'reckoning';
   if (skinId === 'mirage') return 'mirage';
   return null;

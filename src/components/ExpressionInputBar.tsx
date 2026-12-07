@@ -11,15 +11,27 @@ import {
   tokenizeHighlightedMath,
 } from '../logic/mathText';
 
-type ComposerMode = 'equation' | 'fraction' | 'sum' | 'integral' | 'derivative' | 'product';
+export type SciDrawerTab =
+  | 'sci'
+  | 'equation'
+  | 'fraction'
+  | 'sum'
+  | 'integral'
+  | 'derivative'
+  | 'product';
+
+export type ComposerMode = Exclude<SciDrawerTab, 'sci'>;
 
 interface ExpressionInputBarProps {
   open: boolean;
+  activeTab: SciDrawerTab;
+  onTabChange: (tab: SciDrawerTab) => void;
+  sciKeypadNode: React.ReactNode;
+  hasActiveTextExpr: boolean;
   value: string;
   onChange: (next: string) => void;
   onSubmit: () => void;
   onClear: () => void;
-  onClose: () => void;
   onLatexConverted: (converted: string) => void;
   onFeedback: (kind: 'digit' | 'operator' | 'toggle') => void;
   activeCalcVars: string[];
@@ -51,11 +63,14 @@ const QUICK_MATH_KEYS = [
 
 export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
   open,
+  activeTab,
+  onTabChange,
+  sciKeypadNode,
+  hasActiveTextExpr,
   value,
   onChange,
   onSubmit,
   onClear,
-  onClose,
   onLatexConverted,
   onFeedback,
   activeCalcVars,
@@ -68,7 +83,6 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const highlightRef = useRef<HTMLDivElement | null>(null);
 
-  const [mode, setMode] = useState<ComposerMode>('equation');
   const [latexOpen, setLatexOpen] = useState(false);
   const [latexDraft, setLatexDraft] = useState('');
 
@@ -179,11 +193,11 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
     return value;
   };
 
-  const switchMode = (nextMode: ComposerMode) => {
+  const switchMode = (nextMode: SciDrawerTab) => {
     onFeedback('toggle');
-    setMode(nextMode);
+    onTabChange(nextMode);
     setLatexOpen(false);
-    if (nextMode !== 'equation') {
+    if (nextMode !== 'sci' && nextMode !== 'equation') {
       const generated = buildGuidedExpr(nextMode);
       if (generated) onChange(generated);
     }
@@ -208,7 +222,7 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
 
   const suggestions = useMemo(
     () =>
-      isFocused && mode === 'equation'
+      isFocused && activeTab === 'equation' && !latexOpen
         ? getAutoSuggestions(
             value,
             cursorPos,
@@ -218,7 +232,7 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
             savedVariables,
           )
         : { prefix: '', replaceStart: cursorPos, items: [] },
-    [isFocused, mode, value, cursorPos, activeCalcVars, lastAnswer, angleUnit, savedVariables],
+    [isFocused, activeTab, latexOpen, value, cursorPos, activeCalcVars, lastAnswer, angleUnit, savedVariables],
   );
 
   useEffect(() => {
@@ -284,7 +298,7 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
     }
     const converted = looksLikeLatex(trimmed) ? convertLatexToExpression(trimmed) : trimmed;
     onChange(converted);
-    setMode('equation');
+    onTabChange('equation');
     setLatexOpen(false);
     setLatexDraft('');
     triggerTypingGlow();
@@ -370,11 +384,11 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
           exit={{ height: 0, opacity: 0 }}
           transition={{ duration: liteEffectsMode ? 0.14 : 0.22, ease: [0.16, 1, 0.3, 1] }}
           className="relative z-20 px-4 shrink-0"
-          data-testid="formula-composer-drawer"
+          data-testid="sci-and-formula-drawer"
         >
           {/* Variable & Function Auto-Suggestion Popover */}
           <AnimatePresence>
-            {isFocused && mode === 'equation' && suggestions.items.length > 0 && (
+            {isFocused && activeTab === 'equation' && !latexOpen && suggestions.items.length > 0 && (
               <motion.div
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -442,72 +456,86 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
           </AnimatePresence>
 
           <div
-            className="flex flex-col gap-2 p-2.5 rounded-2xl mb-1.5"
+            className="flex flex-col gap-2 p-2 rounded-2xl mb-1.5"
             style={{ backgroundColor: skin.sciDrawerBg }}
           >
-            {/* Clean Mode Selector + Optional LaTeX Paste */}
-            <div className="flex items-center justify-between gap-1">
-              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+            {/* Curated Mode Selector: Sci Keys | Formula & Equation Builders | LaTeX */}
+            <div
+              className="flex items-center justify-between gap-1.5 pb-1.5 border-b"
+              style={{ borderColor: skin.divider }}
+            >
+              <div className="flex items-center gap-0.5 overflow-x-auto no-scrollbar">
                 {(
                   [
-                    { id: 'equation', label: 'Type' },
-                    { id: 'fraction', label: 'a/b' },
-                    { id: 'sum', label: 'Σ' },
-                    { id: 'integral', label: '∫' },
-                    { id: 'derivative', label: 'd/dx' },
-                    { id: 'product', label: 'Π' },
-                  ] as Array<{ id: ComposerMode; label: string }>
-                ).map((tab) => {
-                  const active = mode === tab.id && !latexOpen;
+                    { id: 'sci', label: 'Sci', aria: 'Scientific keys' },
+                    { id: 'equation', label: 'Type', aria: 'Type equation or expression' },
+                    { id: 'fraction', label: 'a/b', aria: 'Visual fraction builder' },
+                    { id: 'sum', label: 'Σ', aria: 'Summation builder' },
+                    { id: 'integral', label: '∫', aria: 'Integral builder' },
+                    { id: 'derivative', label: 'd/dx', aria: 'Derivative builder' },
+                    { id: 'product', label: 'Π', aria: 'Product builder' },
+                  ] as Array<{ id: SciDrawerTab; label: string; aria: string }>
+                ).map((tab, idx) => {
+                  const active = activeTab === tab.id && !latexOpen;
+                  const showTextDot = tab.id === 'equation' && hasActiveTextExpr && activeTab !== 'equation';
                   return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => switchMode(tab.id)}
-                      className="h-7 px-2.5 rounded-lg font-condensed text-[12px] font-bold tracking-wide shrink-0 cursor-pointer"
-                      style={{
-                        backgroundColor: active ? skin.accent : 'transparent',
-                        color: active ? skin.accentText : skin.inkMuted,
-                      }}
-                      data-testid={`composer-mode-${tab.id}`}
-                    >
-                      {tab.label}
-                    </button>
+                    <React.Fragment key={tab.id}>
+                      {idx === 1 && (
+                        <span
+                          className="mx-1 h-3.5 w-[1px] shrink-0"
+                          style={{ backgroundColor: skin.divider }}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => switchMode(tab.id)}
+                        aria-label={tab.aria}
+                        aria-pressed={active}
+                        className={`relative h-7 rounded-lg font-condensed text-[12px] font-bold tracking-wide shrink-0 cursor-pointer transition-colors ${
+                          showTextDot ? 'pl-2 pr-3' : 'px-2'
+                        }`}
+                        style={{
+                          backgroundColor: active ? skin.accent : 'transparent',
+                          color: active ? skin.accentText : skin.inkMuted,
+                        }}
+                        data-testid={`composer-mode-${tab.id}`}
+                      >
+                        {tab.label}
+                        {showTextDot && (
+                          <span
+                            className="absolute top-1.5 right-1 w-1.5 h-1.5 rounded-full"
+                            style={{ backgroundColor: skin.accent }}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+                    </React.Fragment>
                   );
                 })}
               </div>
 
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onFeedback('toggle');
-                    setLatexOpen((v) => !v);
-                  }}
-                  title="Paste or convert LaTeX code"
-                  className="h-7 px-2 rounded-lg font-condensed text-[11px] font-bold tracking-wider uppercase flex items-center gap-1 cursor-pointer transition-colors"
-                  style={{
-                    backgroundColor: latexOpen ? skin.accentSoft : 'transparent',
-                    color: latexOpen ? skin.accent : skin.inkMuted,
-                  }}
-                  data-testid="toggle-latex-helper-btn"
-                >
-                  <ClipboardPaste className="w-3 h-3" />
-                  LaTeX
-                </button>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label="Close formula builder"
-                  className="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
-                  style={{ color: skin.inkMuted }}
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onFeedback('toggle');
+                  setLatexOpen((v) => !v);
+                }}
+                title="Paste or convert LaTeX code"
+                aria-pressed={latexOpen}
+                className="h-7 px-2 rounded-lg font-condensed text-[11px] font-bold tracking-wider uppercase flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                style={{
+                  backgroundColor: latexOpen ? skin.accentSoft : 'transparent',
+                  color: latexOpen ? skin.accent : skin.inkMuted,
+                }}
+                data-testid="toggle-latex-helper-btn"
+              >
+                <ClipboardPaste className="w-3 h-3" />
+                LaTeX
+              </button>
             </div>
 
-            {/* Optional LaTeX Converter Panel (Hidden Inside fx, Never on Main Calc Screen) */}
+            {/* Curated Drawer Body */}
             {latexOpen ? (
               <div className="space-y-1.5" data-testid="latex-converter-panel">
                 <div className="flex items-center gap-1.5">
@@ -549,7 +577,9 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
                   Converts LaTeX into simple readable math ready to edit and solve.
                 </p>
               </div>
-            ) : mode === 'equation' ? (
+            ) : activeTab === 'sci' ? (
+              sciKeypadNode
+            ) : activeTab === 'equation' ? (
               <div className="space-y-1.5">
                 {/* Free-Form Syntax-Highlighted Input */}
                 <div
@@ -745,7 +775,7 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
                   </div>
                 )}
               </div>
-            ) : mode === 'fraction' ? (
+            ) : activeTab === 'fraction' ? (
               /* Textbook Visual Stacked Fraction Builder */
               <div className="flex items-center gap-2.5" data-testid="visual-fraction-builder">
                 <div className="flex-1 flex flex-col items-center gap-1">
@@ -815,7 +845,7 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
                   Solve
                 </button>
               </div>
-            ) : mode === 'sum' || mode === 'product' ? (
+            ) : activeTab === 'sum' || activeTab === 'product' ? (
               /* Textbook Visual Summation / Product Builder */
               <div className="flex items-center gap-2" data-testid="visual-loop-builder">
                 <div className="flex flex-col items-center gap-0.5 shrink-0">
@@ -825,7 +855,7 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
                     onChange={(e) => {
                       const next = e.target.value;
                       setLoopTo(next);
-                      onChange(buildGuidedExpr(mode, { loopTo: next }));
+                      onChange(buildGuidedExpr(activeTab, { loopTo: next }));
                     }}
                     placeholder="To"
                     aria-label="Upper bound"
@@ -836,7 +866,7 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
                     className="text-[22px] font-bold leading-none select-none"
                     style={{ color: skin.accent }}
                   >
-                    {mode === 'sum' ? 'Σ' : 'Π'}
+                    {activeTab === 'sum' ? 'Σ' : 'Π'}
                   </span>
                   <div className="flex items-center gap-0.5">
                     <input
@@ -845,7 +875,7 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
                       onChange={(e) => {
                         const next = e.target.value;
                         setLoopVar(next);
-                        onChange(buildGuidedExpr(mode, { loopVar: next }));
+                        onChange(buildGuidedExpr(activeTab, { loopVar: next }));
                       }}
                       aria-label="Loop variable"
                       className="w-6 h-6 px-0.5 rounded-md border text-center font-mono-tabular text-[11px] outline-none"
@@ -860,7 +890,7 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
                       onChange={(e) => {
                         const next = e.target.value;
                         setLoopFrom(next);
-                        onChange(buildGuidedExpr(mode, { loopFrom: next }));
+                        onChange(buildGuidedExpr(activeTab, { loopFrom: next }));
                       }}
                       aria-label="Start value"
                       className="w-8 h-6 px-0.5 rounded-md border text-center font-mono-tabular text-[11px] outline-none"
@@ -871,7 +901,7 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
 
                 <div className="flex-1 space-y-1">
                   <label className="block text-[10px] font-bold uppercase tracking-wider" style={{ color: skin.inkMuted }}>
-                    Formula ({mode === 'sum' ? 'Sum' : 'Product'} term)
+                    Formula ({activeTab === 'sum' ? 'Sum' : 'Product'} term)
                   </label>
                   <input
                     type="text"
@@ -879,7 +909,7 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
                     onChange={(e) => {
                       const next = e.target.value;
                       setLoopFormula(next);
-                      onChange(buildGuidedExpr(mode, { loopFormula: next }));
+                      onChange(buildGuidedExpr(activeTab, { loopFormula: next }));
                     }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') onSubmit();
@@ -900,7 +930,7 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
                   Solve
                 </button>
               </div>
-            ) : mode === 'integral' ? (
+            ) : activeTab === 'integral' ? (
               /* Textbook Visual Definite Integral Builder */
               <div className="flex items-center gap-2" data-testid="visual-integral-builder">
                 <div className="flex flex-col items-center gap-0.5 shrink-0">

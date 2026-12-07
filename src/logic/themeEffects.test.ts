@@ -38,6 +38,9 @@ test('parseLaunchMode handles quick tile, converter deep link, autostart, and sk
   assert.equal(conv.initialScreen, 'converter');
   assert.equal(conv.skinOverride, 'reckoning');
 
+  const vice = parseLaunchMode('?skin=vice6');
+  assert.equal(vice.skinOverride, 'vice6');
+
   const invalidSkin = parseLaunchMode('?skin=nonexistent');
   assert.equal(invalidSkin.skinOverride, null);
 });
@@ -79,7 +82,8 @@ test('buildWebAppManifest outputs valid PWA metadata with <= 12 char short_name 
   assert.equal(manifest.icons.length, 4);
 });
 
-test('skin and material sound profile helpers resolve Reckoning, Mirage, and tactile materials', () => {
+test('skin and material sound profile helpers resolve Vice VI, Reckoning, Mirage, and tactile materials', () => {
+  assert.equal(getSkinSoundProfile('vice6'), 'vice6');
   assert.equal(getSkinSoundProfile('reckoning'), 'reckoning');
   assert.equal(getSkinSoundProfile('mirage'), 'mirage');
   assert.equal(getSkinSoundProfile('marigold'), null);

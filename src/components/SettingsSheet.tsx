@@ -6,22 +6,18 @@ import {
   Divide,
   Download,
   Eye,
-  Grid2x2,
   Lightbulb,
   Maximize,
   PlayCircle,
   RefreshCw,
   Sigma,
-  Sparkles,
-  Star,
   Type,
   Vibrate,
   Volume2,
   Zap,
 } from 'lucide-react';
-import { APP_ICONS, CORE_SKINS } from '../data/skins';
+import { CORE_SKINS } from '../data/skins';
 import {
-  AppIconId,
   SettingsState,
   SkinId,
   SkinTheme,
@@ -36,14 +32,9 @@ interface SettingsSheetProps {
   settings: SettingsState;
   onSelectSkin: (skinId: SkinId) => void;
   onOpenStore: () => void;
-  onOpenDunesday: () => void;
-  onSelectAppIcon: (iconId: AppIconId) => void;
   onUpdateSettings: (patch: Partial<SettingsState>) => void;
   onVolumePreview: (volume: number, profileOverride?: SoundProfile) => void;
   onResetTips: () => void;
-  onAddQuickTile: () => void;
-  onOpenWidgets: () => void;
-  onOpenRate: () => void;
   updateChecking: boolean;
   updateStatusText: string;
   hasAvailableUpdate: boolean;
@@ -55,6 +46,7 @@ const SOUND_PROFILES_LIST: SoundProfile[] = [
   'pop',
   'mellow',
   'typewriter',
+  'vice6',
   'reckoning',
   'mirage',
   'chrome',
@@ -71,14 +63,9 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
   settings,
   onSelectSkin,
   onOpenStore,
-  onOpenDunesday,
-  onSelectAppIcon,
   onUpdateSettings,
   onVolumePreview,
   onResetTips,
-  onAddQuickTile,
-  onOpenWidgets,
-  onOpenRate,
   updateChecking,
   updateStatusText,
   hasAvailableUpdate,
@@ -213,70 +200,24 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                 })}
               </div>
 
-              {/* LIMITED EDITION DUNESDAY BANNER */}
-              <button
-                type="button"
-                onClick={onOpenDunesday}
-                className="w-full rounded-2xl p-3.5 mb-2.5 flex items-center justify-between overflow-hidden relative cursor-pointer active:scale-[0.985] transition-transform text-left"
-                style={{
-                  background: 'linear-gradient(125deg, #27130B 0%, #140B07 60%, #1B1712 100%)',
-                  color: '#FFF6EB',
-                }}
-              >
-                <div className="z-10">
-                  <div className="text-[9px] font-bold tracking-[0.18em] uppercase text-amber-400">
-                    LIMITED EDITION
-                  </div>
-                  <div className="font-condensed text-[22px] font-bold tracking-wider leading-tight mt-0.5">
-                    DUNESDAY
-                  </div>
-                  <div className="mt-1 text-[11px] font-medium text-amber-100/75">
-                    Mirage & Reckoning
-                  </div>
-                </div>
-
-                {/* Mini dual calculator previews */}
-                <div className="flex items-center gap-1.5 pr-1 z-10">
-                  <div className="w-11 h-16 rounded-lg bg-[#7A2B12] border border-amber-500/40 p-1 flex flex-col justify-between rotate-[-6deg] shadow-lg">
-                    <span className="text-[11px] font-bold text-amber-200 text-right leading-none">
-                      128
-                    </span>
-                    <div className="grid grid-cols-3 gap-0.5 opacity-60">
-                      {Array.from({ length: 6 }).map((_, i) => (
-                        <span key={i} className="h-1.5 rounded-full bg-amber-100/60" />
-                      ))}
-                    </div>
-                  </div>
-                  <div className="w-11 h-16 rounded-lg bg-[#0D2E1D] border border-emerald-400/40 p-1 flex flex-col justify-between rotate-[5deg] shadow-lg -ml-2">
-                    <span className="text-[11px] font-bold text-emerald-300 text-right leading-none">
-                      128
-                    </span>
-                    <div className="grid grid-cols-3 gap-0.5 opacity-60">
-                      {Array.from({ length: 6 }).map((_, i) => (
-                        <span key={i} className="h-1.5 rounded-full bg-emerald-200/60" />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </button>
-
               {/* SKIN STORE BANNER */}
               <button
                 type="button"
                 onClick={onOpenStore}
                 className="w-full rounded-2xl p-3.5 mb-5 flex items-center justify-between cursor-pointer active:scale-[0.985] transition-transform text-left"
                 style={{ backgroundColor: skin.cardBg }}
+                data-testid="open-skin-store-btn"
               >
                 <div className="flex items-center gap-3">
-                  {/* Mini stacked preview tiles */}
+                  {/* Mini stacked preview tiles (Vice VI, Reckoning, Mirage) */}
                   <div className="relative w-14 h-10 shrink-0">
-                    <div className="absolute left-0 top-1 w-7 h-8 rounded-md bg-[#E6EDE0] border border-black/15 rotate-[-8deg] flex items-center justify-center text-[8px] font-bold text-[#1E2F1A]">
+                    <div className="absolute left-0 top-1 w-7 h-8 rounded-md bg-[#3D1508] border border-amber-400/35 rotate-[-8deg] flex items-center justify-center text-[8px] font-bold text-[#FF922E]">
                       128
                     </div>
-                    <div className="absolute left-3.5 top-0 w-7 h-8 rounded-md bg-[#1C2026] border border-white/15 flex items-center justify-center text-[8px] font-bold text-white z-10">
-                      128
+                    <div className="absolute left-3.5 top-0 w-7 h-8 rounded-md bg-[#240B47] border border-pink-400/45 flex items-center justify-center text-[8px] font-bold text-[#FF7EC3] z-10">
+                      VI
                     </div>
-                    <div className="absolute left-7 top-1 w-7 h-8 rounded-md bg-[#2E1322] border border-rose-400/30 rotate-[8deg] flex items-center justify-center text-[8px] font-bold text-rose-200">
+                    <div className="absolute left-7 top-1 w-7 h-8 rounded-md bg-[#07160E] border border-emerald-400/35 rotate-[8deg] flex items-center justify-center text-[8px] font-bold text-[#3CE87A]">
                       128
                     </div>
                   </div>
@@ -288,7 +229,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                       </span>
                     </div>
                     <div className="text-[11px] font-medium" style={{ color: skin.inkMuted }}>
-                      3 skins and 5 materials
+                      Core, Limited Editions, Vice VI & Materials
                     </div>
                   </div>
                 </div>
@@ -299,70 +240,33 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
               {/* LOOK SECTION */}
               <SectionLabel label="LOOK" color={skin.inkMuted} />
               <div
-                className="rounded-2xl p-4 mb-5"
+                className="rounded-2xl p-4 mb-5 flex flex-col gap-3.5"
                 style={{ backgroundColor: skin.cardBg }}
               >
-                <div className="font-condensed text-[12px] font-bold tracking-wider uppercase mb-3">
-                  APP ICON
-                </div>
-                <div className="grid grid-cols-4 gap-2.5 mb-2.5">
-                  {APP_ICONS.map((ic) => {
-                    const selected = settings.appIcon === ic.id;
-                    return (
-                      <button
-                        key={ic.id}
-                        type="button"
-                        onClick={() => onSelectAppIcon(ic.id)}
-                        className="flex flex-col items-center gap-1 cursor-pointer active:scale-95 transition-transform"
-                      >
-                        <div
-                          className="w-12 h-12 rounded-xl flex items-center justify-center transition-all"
-                          style={{
-                            boxShadow: selected ? `0 0 0 2.5px ${skin.accent}` : undefined,
-                          }}
-                        >
-                          <AppIconGlyph id={ic.id} />
-                        </div>
-                        <span
-                          className="text-[10px] font-semibold"
-                          style={{ color: selected ? skin.ink : skin.inkMuted }}
-                        >
-                          {ic.label}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className="text-[11px] mb-4" style={{ color: skin.inkMuted }}>
-                  Updates once you leave EssentialCalc
-                </p>
-
-                <div className="flex flex-col gap-3.5 pt-2" style={{ borderTop: `1px solid ${skin.divider}` }}>
-                  <ToggleRow
-                    icon={<Type className="w-4 h-4" />}
-                    title="LEGACY FONT"
-                    subtitle="Numbers from before 1.6.1"
-                    checked={settings.legacyFont}
-                    onChange={(v) => onUpdateSettings({ legacyFont: v })}
-                    skin={skin}
-                  />
-                  <ToggleRow
-                    icon={<PlayCircle className="w-4 h-4" />}
-                    title="LAUNCH ANIMATION"
-                    subtitle="The intro when EssentialCalc opens"
-                    checked={settings.launchAnimation}
-                    onChange={(v) => onUpdateSettings({ launchAnimation: v })}
-                    skin={skin}
-                  />
-                  <ToggleRow
-                    icon={<Maximize className="w-4 h-4" />}
-                    title="FULLSCREEN MODE"
-                    subtitle="Hide status & system navigation bars"
-                    checked={settings.immersiveFullscreen}
-                    onChange={(v) => onUpdateSettings({ immersiveFullscreen: v })}
-                    skin={skin}
-                  />
-                </div>
+                <ToggleRow
+                  icon={<Type className="w-4 h-4" />}
+                  title="LEGACY FONT"
+                  subtitle="Numbers from before 1.6.1"
+                  checked={settings.legacyFont}
+                  onChange={(v) => onUpdateSettings({ legacyFont: v })}
+                  skin={skin}
+                />
+                <ToggleRow
+                  icon={<PlayCircle className="w-4 h-4" />}
+                  title="LAUNCH ANIMATION"
+                  subtitle="The intro when EssentialCalc opens"
+                  checked={settings.launchAnimation}
+                  onChange={(v) => onUpdateSettings({ launchAnimation: v })}
+                  skin={skin}
+                />
+                <ToggleRow
+                  icon={<Maximize className="w-4 h-4" />}
+                  title="FULLSCREEN MODE"
+                  subtitle="Hide status & system navigation bars"
+                  checked={settings.immersiveFullscreen}
+                  onChange={(v) => onUpdateSettings({ immersiveFullscreen: v })}
+                  skin={skin}
+                />
               </div>
 
               {/* CALCULATOR SECTION */}
@@ -393,22 +297,6 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   subtitle="Show simplest fraction for decimal results"
                   checked={settings.showFractionOutput}
                   onChange={(v) => onUpdateSettings({ showFractionOutput: v })}
-                  skin={skin}
-                />
-                <ActionRow
-                  icon={<Grid2x2 className="w-4 h-4" />}
-                  title="QUICK SETTINGS TILE"
-                  subtitle="One tap from the pull-down panel"
-                  actionLabel="ADD"
-                  onAction={onAddQuickTile}
-                  skin={skin}
-                />
-                <ActionRow
-                  icon={<Sparkles className="w-4 h-4" />}
-                  title="HOME SCREEN WIDGETS"
-                  subtitle="Sums without opening the app"
-                  actionLabel="SEE ALL"
-                  onAction={onOpenWidgets}
                   skin={skin}
                 />
               </div>
@@ -457,7 +345,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     </span>
                   </div>
 
-                  {/* Sound Profile Pills (Core + Dunesday + Materials) */}
+                  {/* Sound Profile Pills (Core + Vice VI + Dunesday + Materials) */}
                   <div className="flex flex-wrap gap-1.5 mt-3 pl-1">
                     {SOUND_PROFILES_LIST.map((prof) => {
                       const active = settings.soundProfile === prof;
@@ -580,21 +468,6 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   onAction={onResetTips}
                   skin={skin}
                 />
-                <button
-                  type="button"
-                  onClick={onOpenRate}
-                  className="w-full flex items-center justify-between cursor-pointer active:opacity-75"
-                >
-                  <div className="flex items-center gap-3">
-                    <span style={{ color: skin.inkMuted }}>
-                      <Star className="w-4 h-4" />
-                    </span>
-                    <span className="font-condensed text-[14px] font-bold tracking-wide uppercase">
-                      RATE ESSENTIALCALC
-                    </span>
-                  </div>
-                  <ChevronRight className="w-4 h-4" style={{ color: skin.inkMuted }} />
-                </button>
               </div>
 
               {/* Handcrafted Signature Footer */}
@@ -777,71 +650,3 @@ const ActionRow: React.FC<ActionRowProps> = ({
     </button>
   </div>
 );
-
-const AppIconGlyph: React.FC<{ id: AppIconId }> = ({ id }) => {
-  switch (id) {
-    case 'classic':
-      return (
-        <div className="w-10 h-10 rounded-xl bg-[#181818] flex flex-col items-center justify-center gap-1 p-1.5">
-          <span className="w-6 h-2 rounded-sm bg-[#FFB300]" />
-          <span className="w-6 h-2 rounded-sm bg-[#FFB300]" />
-        </div>
-      );
-    case 'keypad':
-      return (
-        <div className="w-10 h-10 rounded-xl bg-[#181818] grid grid-cols-3 gap-0.5 p-2">
-          {Array.from({ length: 9 }).map((_, i) => (
-            <span key={i} className="rounded-[2px] bg-[#FFB300]" />
-          ))}
-        </div>
-      );
-    case 'plus':
-      return (
-        <div className="w-10 h-10 rounded-xl bg-[#FFB300] flex items-center justify-center text-[#181818] font-black text-[24px] leading-none">
-          +
-        </div>
-      );
-    case 'operators':
-      return (
-        <div className="w-10 h-10 rounded-xl bg-[#181818] grid grid-cols-2 gap-1 p-1.5 text-[11px] font-bold leading-none">
-          <span className="rounded bg-[#FFB300] text-[#181818] flex items-center justify-center">+</span>
-          <span className="rounded bg-[#FFB300] text-[#181818] flex items-center justify-center">−</span>
-          <span className="rounded bg-[#FFB300] text-[#181818] flex items-center justify-center">×</span>
-          <span className="rounded bg-[#D93829] text-white flex items-center justify-center">÷</span>
-        </div>
-      );
-    case 'plus-minus':
-      return (
-        <div className="w-10 h-10 rounded-xl bg-[#F5F1E8] border border-black/15 flex items-center justify-center relative overflow-hidden">
-          <div className="flex flex-col items-center leading-none font-black text-[15px] text-[#1A1917]">
-            <span>+</span>
-            <span className="-mt-1.5">−</span>
-          </div>
-        </div>
-      );
-    case 'percent':
-      return (
-        <div className="w-10 h-10 rounded-xl bg-[#181818] flex items-center justify-center">
-          <span className="w-7 h-7 rounded-full border-2 border-white text-white flex items-center justify-center text-[13px] font-bold">
-            %
-          </span>
-        </div>
-      );
-    case 'root':
-      return (
-        <div className="w-10 h-10 rounded-xl bg-[#FFB300] flex items-center justify-center text-[#181818] font-bold text-[20px]">
-          √
-        </div>
-      );
-    case 'ruler':
-      return (
-        <div className="w-10 h-10 rounded-xl bg-[#181818] flex items-center justify-center">
-          <div className="w-7 h-3.5 bg-[#FFB300] rounded-sm rotate-[-35deg] flex items-start justify-around px-0.5">
-            <span className="w-[1px] h-1.5 bg-[#181818]" />
-            <span className="w-[1px] h-2 bg-[#181818]" />
-            <span className="w-[1px] h-1.5 bg-[#181818]" />
-          </div>
-        </div>
-      );
-  }
-};

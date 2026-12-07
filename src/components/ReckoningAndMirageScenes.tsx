@@ -7,7 +7,7 @@ const CLOCK_TICKS = Array.from({ length: 60 }, (_, i) => {
   const angle = (i * 6 * Math.PI) / 180;
   const isHour = i % 5 === 0;
   const rOuter = 132;
-  const rInner = isHour ? 120 : 126;
+  const rInner = isHour ? 119 : 126;
   return {
     x1: Number((Math.sin(angle) * rInner).toFixed(2)),
     y1: Number((-Math.cos(angle) * rInner).toFixed(2)),
@@ -17,172 +17,301 @@ const CLOCK_TICKS = Array.from({ length: 60 }, (_, i) => {
   };
 });
 
+const SHAI_HULUD_TEETH = Array.from({ length: 24 }, (_, i) => {
+  const a = (i * Math.PI * 2) / 24;
+  const x1 = Number((60 + Math.cos(a) * 21.5).toFixed(2));
+  const y1 = Number((54 + Math.sin(a) * 21.5).toFixed(2));
+  const x2 = Number((60 + Math.cos(a) * 9.5).toFixed(2));
+  const y2 = Number((54 + Math.sin(a) * 9.5).toFixed(2));
+  return { x1, y1, x2, y2 };
+});
+
+const SPICE_MOTES = [
+  { x: '14%', y: '72%', delay: 0, dur: 4.6, spiceBlue: true, size: 2.5 },
+  { x: '26%', y: '84%', delay: 1.1, dur: 5.2, spiceBlue: false, size: 2 },
+  { x: '41%', y: '76%', delay: 0.6, dur: 4.1, spiceBlue: true, size: 2 },
+  { x: '58%', y: '88%', delay: 1.8, dur: 5.4, spiceBlue: false, size: 2.5 },
+  { x: '74%', y: '74%', delay: 0.4, dur: 4.8, spiceBlue: true, size: 2.5 },
+  { x: '86%', y: '82%', delay: 1.4, dur: 4.3, spiceBlue: false, size: 2 },
+];
+
 /**
- * High-craft SVG artwork of the Reckoning (Doomsday) masked hood emblem
- * from the Limited Edition showcase.
+ * Movie-inspired Doomsday / Latverian Sovereign armored mask & emerald hood SVG.
  */
 export const ReckoningMaskArt: React.FC<{ className?: string }> = ({
   className = 'w-28 h-32',
 }) => (
   <svg viewBox="0 0 120 140" fill="none" className={className} aria-hidden="true">
     <defs>
-      <linearGradient id="reckonHoodGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#1B3D29" stopOpacity="0.95" />
-        <stop offset="100%" stopColor="#07150D" stopOpacity="0.98" />
+      <linearGradient id="doomCloak" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#19452C" />
+        <stop offset="55%" stopColor="#0C2617" />
+        <stop offset="100%" stopColor="#040D08" />
       </linearGradient>
-      <linearGradient id="reckonVisorGrad" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stopColor="#A9B8AF" stopOpacity="0.95" />
-        <stop offset="48%" stopColor="#5D6F65" stopOpacity="0.92" />
-        <stop offset="100%" stopColor="#26372E" stopOpacity="0.95" />
+      <linearGradient id="doomSteel" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stopColor="#CFDCD5" />
+        <stop offset="38%" stopColor="#7C8E85" />
+        <stop offset="72%" stopColor="#43524A" />
+        <stop offset="100%" stopColor="#1B2620" />
+      </linearGradient>
+      <linearGradient id="doomBrass" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#E6C988" />
+        <stop offset="100%" stopColor="#856A33" />
       </linearGradient>
     </defs>
 
-    {/* Outer hood silhouette */}
+    {/* Draped heavy Latverian shoulder cloak */}
     <path
-      d="M60 10C32 10 14 34 10 82L10 126C32 132 88 132 110 126L110 82C106 34 88 10 60 10Z"
-      fill="url(#reckonHoodGrad)"
+      d="M8 134L14 82C18 32 36 8 60 8C84 8 102 32 106 82L112 134C88 138 32 138 8 134Z"
+      fill="url(#doomCloak)"
       stroke="#3CE87A"
-      strokeOpacity="0.45"
-      strokeWidth="1.6"
+      strokeOpacity="0.4"
+      strokeWidth="1.4"
     />
-    {/* Inner hood cowl fold */}
+    {/* Cowl draped folds */}
     <path
-      d="M60 20C39 20 26 39 24 76L28 112C45 120 75 120 92 112L96 76C94 39 81 20 60 20Z"
-      fill="#091B10"
+      d="M60 15C38 15 24 37 22 79L26 116C44 123 76 123 94 116L98 79C96 37 82 15 60 15Z"
+      fill="#06140C"
       stroke="#3CE87A"
       strokeOpacity="0.22"
-      strokeWidth="1.2"
+      strokeWidth="1.1"
+    />
+    <path d="M24 38Q32 62 28 110" stroke="#2D6A46" strokeOpacity="0.45" strokeWidth="1.5" />
+    <path d="M96 38Q88 62 92 110" stroke="#2D6A46" strokeOpacity="0.45" strokeWidth="1.5" />
+
+    {/* Gold-brass cloak clasps on shoulders */}
+    <circle cx="24" cy="116" r="6" fill="url(#doomBrass)" stroke="#1C1406" strokeWidth="1" />
+    <circle cx="96" cy="116" r="6" fill="url(#doomBrass)" stroke="#1C1406" strokeWidth="1" />
+    <path
+      d="M30 118Q60 129 90 118"
+      stroke="url(#doomBrass)"
+      strokeWidth="1.8"
+      strokeDasharray="3 2"
+      strokeOpacity="0.7"
     />
 
-    {/* Faceted metallic mask faceplate */}
+    {/* Sculpted brushed-titanium faceplate */}
     <path
-      d="M36 42L60 32L84 42L80 90L60 108L40 90Z"
-      fill="url(#reckonVisorGrad)"
-      stroke="#DDFBE6"
-      strokeOpacity="0.35"
+      d="M34 40L60 28L86 40L84 68L78 96L60 111L42 96L36 68Z"
+      fill="url(#doomSteel)"
+      stroke="#E8F7ED"
+      strokeOpacity="0.45"
       strokeWidth="1.2"
     />
-    {/* Eye brow & cheek armor contours */}
+    {/* Angular brow plate & central nose bridge */}
     <path
-      d="M39 58L55 62L42 74Z"
-      fill="#0D1F15"
-      stroke="#3CE87A"
-      strokeOpacity="0.45"
-      strokeWidth="0.9"
-    />
-    <path
-      d="M81 58L65 62L78 74Z"
-      fill="#0D1F15"
-      stroke="#3CE87A"
-      strokeOpacity="0.45"
-      strokeWidth="0.9"
-    />
-    <path
-      d="M44 78L57 86L57 100L44 88Z"
-      fill="#1A2C22"
-      opacity="0.7"
-    />
-    <path
-      d="M76 78L63 86L63 100L76 88Z"
-      fill="#122119"
+      d="M36 45L60 54L84 45L81 56L60 62L39 56Z"
+      fill="#26332D"
       opacity="0.85"
     />
+    <path d="M60 29V92" stroke="#DDFBE6" strokeOpacity="0.28" strokeWidth="1" />
 
-    {/* Signature glowing emerald vertical centerline */}
+    {/* Piercing emerald Doomsday ocular slits */}
+    <path d="M40 56L55 60L51 66L39 63Z" fill="#06120B" />
+    <path d="M80 56L65 60L69 66L81 63Z" fill="#06120B" />
+    <path d="M42 58.5L53 61L49.5 64L41.5 62Z" fill="#3CE87A" />
+    <path d="M78 58.5L67 61L70.5 64L78.5 62Z" fill="#3CE87A" />
+
+    {/* Riveted jaw & breather grille */}
+    <path
+      d="M47 84H73L70 100L60 106L50 100Z"
+      fill="#1A2620"
+      stroke="#9BB0A5"
+      strokeOpacity="0.35"
+      strokeWidth="0.9"
+    />
+    {[52, 56, 60, 64, 68].map((x) => (
+      <line
+        key={x}
+        x1={x}
+        y1="86"
+        x2={x}
+        y2="98"
+        stroke="#0A130E"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    ))}
+    {/* Corner rivets */}
+    {[
+      [39, 44],
+      [81, 44],
+      [40, 74],
+      [80, 74],
+    ].map(([cx, cy], idx) => (
+      <circle key={idx} cx={cx} cy={cy} r="1.4" fill="#E8F7ED" fillOpacity="0.65" />
+    ))}
+
+    {/* Temporal emerald centerline fracture */}
     <line
       x1="60"
-      y1="14"
+      y1="10"
       x2="60"
-      y2="128"
+      y2="28"
       stroke="#3CE87A"
-      strokeWidth="2.4"
+      strokeWidth="2"
       strokeLinecap="round"
+      strokeOpacity="0.85"
     />
     <line
       x1="60"
-      y1="14"
+      y1="111"
       x2="60"
-      y2="128"
-      stroke="#B7FFD0"
-      strokeWidth="0.8"
+      y2="132"
+      stroke="#3CE87A"
+      strokeWidth="2"
       strokeLinecap="round"
+      strokeOpacity="0.7"
     />
   </svg>
 );
 
 /**
- * Artistic Mirage Desert Sandworm emerging from layered dunes SVG.
+ * Movie-inspired Dune (Arrakis) Shai-Hulud emerging beneath the twin moons & razor dunes.
  */
 export const MirageSandwormArt: React.FC<{ className?: string }> = ({
   className = 'w-28 h-32',
 }) => (
   <svg viewBox="0 0 120 140" fill="none" className={className} aria-hidden="true">
     <defs>
-      <radialGradient id="wormMaw" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stopColor="#1A0602" />
-        <stop offset="70%" stopColor="#5C1F0A" />
-        <stop offset="100%" stopColor="#FF9E44" />
+      <radialGradient id="arrakisSun" cx="50%" cy="32%" r="48%">
+        <stop offset="0%" stopColor="#FFF0C8" stopOpacity="0.9" />
+        <stop offset="55%" stopColor="#FF922E" stopOpacity="0.4" />
+        <stop offset="100%" stopColor="#FF922E" stopOpacity="0" />
       </radialGradient>
-      <linearGradient id="duneBack" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#C4621D" />
-        <stop offset="100%" stopColor="#4A1A09" />
+      <radialGradient id="shaiMaw" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stopColor="#090201" />
+        <stop offset="58%" stopColor="#2E0E04" />
+        <stop offset="88%" stopColor="#A64B18" />
+        <stop offset="100%" stopColor="#FFC078" />
+      </radialGradient>
+      <linearGradient id="duneLit" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#F59E42" />
+        <stop offset="100%" stopColor="#853010" />
       </linearGradient>
     </defs>
 
-    {/* Distant golden dunes */}
-    <path d="M0 98Q32 82 65 96T120 90V140H0Z" fill="url(#duneBack)" opacity="0.65" />
-    <path d="M0 112Q45 96 86 112T120 108V140H0Z" fill="#7D2F12" opacity="0.85" />
+    {/* Arrakis blinding sun halo & Muad'Dib second moon */}
+    <circle cx="60" cy="36" r="36" fill="url(#arrakisSun)" />
+    <circle cx="96" cy="24" r="7" fill="#FFE8C2" fillOpacity="0.28" />
 
-    {/* Segmented sandworm body curving from dune */}
+    {/* Knife-edge Arrakis dunes */}
+    <path d="M0 95L48 84L120 96V140H0Z" fill="#7D2B0D" opacity="0.72" />
+    <path d="M0 110L38 98L120 114V140H0Z" fill="url(#duneLit)" opacity="0.88" />
+
+    {/* Massive segmented Shai-Hulud torso */}
     <path
-      d="M42 132C40 105 46 80 56 58C63 44 82 46 86 64C88 86 76 112 78 134"
-      fill="#8A4B23"
-      stroke="#F7B36B"
-      strokeOpacity="0.4"
-      strokeWidth="1.5"
+      d="M31 134C29 102 35 74 44 54C52 38 68 38 76 54C85 74 91 102 89 134"
+      fill="#592A14"
+      stroke="#F7A95C"
+      strokeOpacity="0.45"
+      strokeWidth="1.4"
     />
-    {/* Armored ring segments */}
     {[76, 90, 104, 118].map((y, idx) => (
       <path
         key={y}
-        d={`M${43 + idx * 1} ${y}Q62 ${y - 7} ${82 - idx * 1} ${y + 2}`}
-        stroke="#461D09"
+        d={`M${34 - idx} ${y}Q60 ${y - 8} ${86 + idx} ${y}`}
+        stroke="#2B0E04"
         strokeWidth="3.2"
         strokeLinecap="round"
       />
     ))}
 
-    {/* Worm circular toothed maw */}
-    <circle cx="67" cy="46" r="24" fill="url(#wormMaw)" stroke="#FFBA72" strokeWidth="2" />
-    {Array.from({ length: 14 }, (_, i) => {
-      const a = (i * Math.PI * 2) / 14;
-      const x1 = 67 + Math.cos(a) * 21;
-      const y1 = 46 + Math.sin(a) * 21;
-      const x2 = 67 + Math.cos(a) * 11;
-      const y2 = 46 + Math.sin(a) * 11;
-      return (
-        <line
-          key={i}
-          x1={x1}
-          y1={y1}
-          x2={x2}
-          y2={y2}
-          stroke="#FFE6C2"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-        />
-      );
-    })}
+    {/* Three-lobe radial crysknife-teeth maw */}
+    <circle cx="60" cy="54" r="24" fill="url(#shaiMaw)" stroke="#FFB56B" strokeWidth="1.8" />
+    <circle cx="60" cy="54" r="10.5" fill="#0B0301" />
+    {SHAI_HULUD_TEETH.map((t, i) => (
+      <line
+        key={i}
+        x1={t.x1}
+        y1={t.y1}
+        x2={t.x2}
+        y2={t.y2}
+        stroke="#FFEAD0"
+        strokeWidth={i % 2 === 0 ? '1.35' : '0.85'}
+        strokeLinecap="round"
+        strokeOpacity="0.92"
+      />
+    ))}
 
-    {/* Foreground sand crest */}
-    <path d="M0 124Q38 110 72 126T120 120V140H0Z" fill="#4A1A09" />
+    {/* Razor-shadow foreground sand ridge */}
+    <path d="M0 124L54 114L120 128V140H0Z" fill="#2A0B03" />
+    <path d="M0 124L54 114L120 128" stroke="#FFAC5C" strokeOpacity="0.45" strokeWidth="1.2" />
+
+    {/* Blue Spice Melange specks */}
+    <circle cx="24" cy="68" r="1.4" fill="#38BDF8" fillOpacity="0.8" />
+    <circle cx="94" cy="60" r="1.6" fill="#38BDF8" fillOpacity="0.75" />
+    <circle cx="32" cy="40" r="1.1" fill="#7DD3FC" fillOpacity="0.7" />
   </svg>
 );
 
 /**
- * Live ticking analog clock overlay for the RECKONING (Doomsday) theme.
- * Updates SVG hand transforms smoothly via requestAnimationFrame directly on DOM refs
- * so React never re-renders at 60fps and typing stays 100% lag-free.
+ * Compact authentic GTA VI Vice City emblem SVG.
+ */
+export const ViceLogoArt: React.FC<{ className?: string }> = ({ className = 'w-11 h-7' }) => (
+  <svg viewBox="0 0 92 50" fill="none" className={className} aria-hidden="true">
+    <defs>
+      <linearGradient id="viceViGrad" x1="0" y1="0" x2="0.8" y2="1">
+        <stop offset="0%" stopColor="#FFE17D" />
+        <stop offset="38%" stopColor="#FF5BA7" />
+        <stop offset="76%" stopColor="#C026D3" />
+        <stop offset="100%" stopColor="#7E22CE" />
+      </linearGradient>
+    </defs>
+
+    {/* Subtle palm frond silhouette behind Roman numeral VI */}
+    <path
+      d="M52 24C56 14 66 8 76 11C67 13 61 17 58 24C66 19 75 18 82 23C73 22 65 24 58 29C65 27 71 29 76 34C68 31 61 31 55 34Z"
+      fill="#C084FC"
+      fillOpacity="0.45"
+    />
+
+    {/* Bold overlapping Roman numeral VI */}
+    <path
+      d="M14 9H27L35 30L43 9H56L41 42H29L14 9Z"
+      fill="url(#viceViGrad)"
+      stroke="#FFF4FA"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M56 9H69V42H56V9Z"
+      fill="url(#viceViGrad)"
+      stroke="#FFF4FA"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+    />
+
+    {/* Script-sans GTA banner ribbon */}
+    <rect
+      x="18"
+      y="29"
+      width="56"
+      height="14"
+      rx="4"
+      fill="#16092B"
+      fillOpacity="0.92"
+      stroke="#FF46A2"
+      strokeWidth="1.2"
+    />
+    <text
+      x="46"
+      y="39.5"
+      textAnchor="middle"
+      fill="#FFF5FB"
+      fontSize="9.5"
+      fontWeight="900"
+      fontStyle="italic"
+      letterSpacing="2.2"
+      fontFamily="sans-serif"
+    >
+      GTA VI
+    </text>
+  </svg>
+);
+
+/**
+ * Movie-inspired Doomsday temporal astrolabe clockwork dial overlay for RECKONING.
  */
 export const ReckoningClockOverlay: React.FC<{ liteEffectsMode: boolean }> = ({
   liteEffectsMode,
@@ -210,7 +339,6 @@ export const ReckoningClockOverlay: React.FC<{ liteEffectsMode: boolean }> = ({
     }
 
     const loop = (ts: number) => {
-      // ~30fps gives velvety sweep without burning CPU in headless/mobile browsers
       if (ts - lastTick >= 32) {
         lastTick = ts;
         applyAngles();
@@ -224,29 +352,63 @@ export const ReckoningClockOverlay: React.FC<{ liteEffectsMode: boolean }> = ({
   return (
     <svg
       viewBox="-150 -150 300 300"
-      className="pointer-events-none absolute inset-0 m-auto w-[312px] h-[312px] overflow-visible"
+      className="pointer-events-none absolute inset-0 m-auto w-[318px] h-[318px] overflow-visible"
       aria-hidden="true"
       data-testid="reckoning-clock-dial"
     >
-      {/* Subtle outer dial ring */}
+      {/* Multiverse astrolabe outer incursion rings */}
+      <circle
+        cx="0"
+        cy="0"
+        r="142"
+        fill="none"
+        stroke="#3CE87A"
+        strokeOpacity="0.11"
+        strokeWidth="1"
+        strokeDasharray="10 6 2 6"
+      />
       <circle
         cx="0"
         cy="0"
         r="132"
         fill="none"
         stroke="#3CE87A"
-        strokeOpacity="0.14"
-        strokeWidth="1"
+        strokeOpacity="0.18"
+        strokeWidth="1.1"
       />
       <circle
         cx="0"
         cy="0"
         r="96"
         fill="none"
-        stroke="#3CE87A"
-        strokeOpacity="0.09"
+        stroke="#86EFAC"
+        strokeOpacity="0.11"
         strokeWidth="1"
+        strokeDasharray="4 4"
       />
+      <circle
+        cx="0"
+        cy="0"
+        r="58"
+        fill="none"
+        stroke="#3CE87A"
+        strokeOpacity="0.12"
+        strokeWidth="0.9"
+      />
+
+      {/* Cardinal Roman numerals (XII, III, VI, IX) */}
+      <text x="0" y="-104" textAnchor="middle" fill="#3CE87A" fillOpacity="0.34" fontSize="9" fontWeight="700" letterSpacing="1">
+        XII
+      </text>
+      <text x="108" y="3" textAnchor="middle" fill="#3CE87A" fillOpacity="0.34" fontSize="9" fontWeight="700">
+        III
+      </text>
+      <text x="0" y="112" textAnchor="middle" fill="#3CE87A" fillOpacity="0.34" fontSize="9" fontWeight="700">
+        VI
+      </text>
+      <text x="-108" y="3" textAnchor="middle" fill="#3CE87A" fillOpacity="0.34" fontSize="9" fontWeight="700">
+        IX
+      </text>
 
       {/* 60 precision tick marks */}
       {CLOCK_TICKS.map((t, idx) => (
@@ -257,7 +419,7 @@ export const ReckoningClockOverlay: React.FC<{ liteEffectsMode: boolean }> = ({
           x2={t.x2}
           y2={t.y2}
           stroke="#3CE87A"
-          strokeOpacity={t.isHour ? 0.45 : 0.18}
+          strokeOpacity={t.isHour ? 0.48 : 0.18}
           strokeWidth={t.isHour ? 1.8 : 1}
           strokeLinecap="round"
         />
@@ -285,13 +447,13 @@ export const ReckoningClockOverlay: React.FC<{ liteEffectsMode: boolean }> = ({
           x2="0"
           y2="-106"
           stroke="#3CE87A"
-          strokeOpacity="0.58"
+          strokeOpacity="0.60"
           strokeWidth="2.8"
           strokeLinecap="round"
         />
       </g>
 
-      {/* Sweeping Doomsday Second hand (runs long across the bezel like the video) */}
+      {/* Sweeping Doomsday Second hand */}
       <g ref={secondRef}>
         <line
           x1="0"
@@ -299,60 +461,251 @@ export const ReckoningClockOverlay: React.FC<{ liteEffectsMode: boolean }> = ({
           x2="0"
           y2="-155"
           stroke="#3CE87A"
-          strokeOpacity="0.88"
+          strokeOpacity="0.90"
           strokeWidth="1.6"
           strokeLinecap="round"
         />
       </g>
 
-      {/* Translucent center reticle hub */}
+      {/* Brushed steel & emerald timepiece hub */}
       <circle
         cx="0"
         cy="0"
         r="24"
-        fill="#133822"
-        fillOpacity="0.45"
+        fill="#0A2415"
+        fillOpacity="0.52"
         stroke="#3CE87A"
-        strokeOpacity="0.32"
+        strokeOpacity="0.38"
         strokeWidth="1.2"
       />
-      <circle cx="0" cy="0" r="4" fill="#3CE87A" fillOpacity="0.85" />
+      <circle cx="0" cy="0" r="4.2" fill="#3CE87A" fillOpacity="0.9" />
     </svg>
   );
 };
 
 /**
- * Layered animated sand dunes backdrop for the MIRAGE theme.
+ * Movie-inspired Dune (Arrakis) horizon with twin moons, Ornithopter silhouette, knife-edge dunes & Spice particles.
  */
-export const MirageDunesOverlay: React.FC = () => (
-  <svg
-    viewBox="0 0 400 220"
-    preserveAspectRatio="none"
-    className="pointer-events-none absolute inset-x-0 bottom-0 w-full h-[180px] opacity-35"
-    aria-hidden="true"
-  >
-    <path
-      d="M0 120 Q95 75 200 115 T400 105 L400 220 L0 220 Z"
-      fill="#FF8A2B"
-      fillOpacity="0.18"
-    />
-    <path
-      d="M0 155 Q130 118 250 154 T400 142 L400 220 L0 220 Z"
-      fill="#8C3612"
-      fillOpacity="0.34"
-    />
-    <path
-      d="M0 185 Q110 165 230 186 T400 176 L400 220 L0 220 Z"
-      fill="#381205"
-      fillOpacity="0.45"
-    />
-  </svg>
+export const MirageDunesOverlay: React.FC<{ liteEffectsMode?: boolean }> = ({
+  liteEffectsMode = false,
+}) => (
+  <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+    {/* Arrakis solar glow & second moon (Muad'Dib) */}
+    <svg
+      viewBox="0 0 400 320"
+      preserveAspectRatio="xMidYMax slice"
+      className="absolute inset-0 w-full h-full opacity-50"
+    >
+      <defs>
+        <radialGradient id="arrakisSkyOrb" cx="50%" cy="32%" r="36%">
+          <stop offset="0%" stopColor="#FFE7B8" stopOpacity="0.45" />
+          <stop offset="48%" stopColor="#FF922E" stopOpacity="0.16" />
+          <stop offset="100%" stopColor="#FF922E" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="duneFaceWarm" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#C85B1C" stopOpacity="0.38" />
+          <stop offset="100%" stopColor="#421506" stopOpacity="0.55" />
+        </linearGradient>
+      </defs>
+
+      <circle cx="200" cy="96" r="115" fill="url(#arrakisSkyOrb)" />
+      {/* Massive pale desert sun disc */}
+      <circle cx="200" cy="86" r="34" fill="#FFD194" fillOpacity="0.12" stroke="#FFB86C" strokeOpacity="0.18" strokeWidth="1" />
+      {/* Eclipsed second moon */}
+      <circle cx="298" cy="54" r="11" fill="#FFE6C4" fillOpacity="0.16" />
+      <circle cx="301" cy="52" r="9.5" fill="#3D1508" fillOpacity="0.7" />
+
+      {/* Tiny Ornithopter soaring across desert sun */}
+      <g transform="translate(132 76) scale(0.9)" opacity="0.45">
+        <ellipse cx="10" cy="6" rx="6" ry="2.2" fill="#2A0B03" />
+        <line x1="10" y1="5" x2="0" y2="1" stroke="#2A0B03" strokeWidth="1.2" />
+        <line x1="10" y1="5" x2="20" y2="1" stroke="#2A0B03" strokeWidth="1.2" />
+        <line x1="10" y1="6" x2="1" y2="9" stroke="#2A0B03" strokeWidth="1" />
+        <line x1="10" y1="6" x2="19" y2="9" stroke="#2A0B03" strokeWidth="1" />
+      </g>
+
+      {/* Layered knife-edge Arrakis sand ridges */}
+      <path d="M0 218 L145 186 L400 226 L400 320 L0 320 Z" fill="#9E3C12" fillOpacity="0.28" />
+      <path d="M0 218 L145 186 L400 226" stroke="#FFB36B" strokeOpacity="0.32" strokeWidth="1.1" fill="none" />
+
+      <path d="M0 256 L265 212 L400 248 L400 320 L0 320 Z" fill="url(#duneFaceWarm)" />
+      <path d="M0 256 L265 212 L400 248" stroke="#FF922E" strokeOpacity="0.38" strokeWidth="1.2" fill="none" />
+
+      <path d="M0 286 L120 264 L400 296 L400 320 L0 320 Z" fill="#250902" fillOpacity="0.62" />
+    </svg>
+
+    {/* Drifting golden & Spice-blue atmospheric flecks */}
+    {!liteEffectsMode &&
+      SPICE_MOTES.map((m, idx) => (
+        <motion.span
+          key={idx}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: [0, 0.75, 0], y: [-4, -34, -56] }}
+          transition={{
+            duration: m.dur,
+            delay: m.delay,
+            repeat: Infinity,
+            ease: 'easeOut',
+          }}
+          className="absolute rounded-full"
+          style={{
+            left: m.x,
+            top: m.y,
+            width: `${m.size}px`,
+            height: `${m.size}px`,
+            backgroundColor: m.spiceBlue ? '#38BDF8' : '#FFB86C',
+            boxShadow: m.spiceBlue ? '0 0 6px rgba(56,189,248,0.65)' : undefined,
+          }}
+        />
+      ))}
+  </div>
 );
+
+/**
+ * Miami Sunset pink/purple palm trees & skyline backdrop for the GTA VI (vice6) theme.
+ */
+export const ViceMiamiOverlay: React.FC<{
+  liteEffectsMode: boolean;
+  skyMood?: number;
+}> = ({ liteEffectsMode, skyMood = 0 }) => {
+  const moodColors =
+    skyMood % 3 === 1
+      ? { top: '#581C87', mid: '#DB2777', palmFront: '#F472B6', palmBack: '#7E22CE' }
+      : skyMood % 3 === 2
+        ? { top: '#1E1B4B', mid: '#0EA5E9', palmFront: '#E879F9', palmBack: '#6D28D9' }
+        : { top: '#4C1D95', mid: '#EC4899', palmFront: '#FF46A2', palmBack: '#9333EA' };
+
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 overflow-hidden"
+      aria-hidden="true"
+      data-testid="vice6-palm-backdrop"
+    >
+      {/* Miami sunset horizon wash */}
+      <div
+        className="absolute inset-0 transition-colors duration-700"
+        style={{
+          background: `radial-gradient(circle at 50% 62%, ${moodColors.mid}33 0%, ${moodColors.top}24 48%, transparent 78%)`,
+        }}
+      />
+
+      <svg
+        viewBox="0 0 400 340"
+        preserveAspectRatio="xMidYMax slice"
+        className="absolute inset-0 w-full h-full"
+      >
+        <defs>
+          <linearGradient id="viceSunOrb" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#FDE047" stopOpacity="0.34" />
+            <stop offset="55%" stopColor="#FF46A2" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#9333EA" stopOpacity="0.06" />
+          </linearGradient>
+        </defs>
+
+        {/* Retro Miami sunset horizon sun disc */}
+        <circle cx="200" cy="245" r="76" fill="url(#viceSunOrb)" />
+
+        {/* Distant Ocean Drive skyline silhouettes */}
+        <path
+          d="M0 340V304H26V282H46V304H64V272H88V304H118V292H138V304H260V288H282V304H306V268H332V304H352V284H376V304H400V340Z"
+          fill="#2E1065"
+          fillOpacity="0.48"
+        />
+
+        {/* Purple Background Palm Cluster (Left) */}
+        <motion.g
+          animate={liteEffectsMode ? undefined : { rotate: [-1.2, 1.3, -1.2] }}
+          transition={{ duration: 6.2, repeat: Infinity, ease: 'easeInOut' }}
+          style={{ transformOrigin: '36px 340px' }}
+          opacity="0.56"
+        >
+          <path d="M24 340Q36 250 56 176" stroke={moodColors.palmBack} strokeWidth="6" strokeLinecap="round" fill="none" />
+          <path
+            d="M56 176C38 156 14 156 2 168C20 167 36 172 52 180C32 180 12 188 0 202C20 194 36 190 54 184C38 196 28 212 24 228C36 212 46 198 56 184C68 196 76 210 80 226C76 206 68 190 58 180C76 182 94 190 108 202C92 184 74 176 58 176C74 162 94 156 112 162C90 152 70 158 56 176Z"
+            fill={moodColors.palmBack}
+          />
+        </motion.g>
+
+        {/* Pink Foreground Leaning Royal Palm (Left) */}
+        <motion.g
+          animate={liteEffectsMode ? undefined : { rotate: [1.1, -1.4, 1.1] }}
+          transition={{ duration: 5.4, repeat: Infinity, ease: 'easeInOut' }}
+          style={{ transformOrigin: '10px 340px' }}
+          opacity="0.62"
+        >
+          <path d="M8 340Q20 272 34 218" stroke={moodColors.palmFront} strokeWidth="4.5" strokeLinecap="round" fill="none" />
+          <path
+            d="M34 218C18 202 2 204 -8 216C8 214 20 216 32 222C14 226 0 236 -6 250C10 238 22 232 34 226C24 238 18 252 16 266C26 250 32 238 36 226C48 236 56 248 60 260C56 244 48 232 38 222C54 222 70 228 82 240C68 222 52 216 38 216C52 204 68 200 84 206C64 198 46 204 34 218Z"
+            fill={moodColors.palmFront}
+          />
+        </motion.g>
+
+        {/* Purple Background Palm Cluster (Right) */}
+        <motion.g
+          animate={liteEffectsMode ? undefined : { rotate: [1.3, -1.1, 1.3] }}
+          transition={{ duration: 6.8, repeat: Infinity, ease: 'easeInOut' }}
+          style={{ transformOrigin: '368px 340px' }}
+          opacity="0.56"
+        >
+          <path d="M376 340Q362 244 340 166" stroke={moodColors.palmBack} strokeWidth="6" strokeLinecap="round" fill="none" />
+          <path
+            d="M340 166C358 146 384 146 398 160C378 158 360 162 344 172C364 172 386 182 400 198C380 188 362 182 342 176C358 190 368 206 372 224C360 206 350 192 340 176C328 190 320 204 316 220C320 200 328 182 338 172C320 174 302 182 288 196C304 176 322 168 338 168C322 152 302 148 282 154C306 144 326 150 340 166Z"
+            fill={moodColors.palmBack}
+          />
+        </motion.g>
+
+        {/* Pink Foreground Miami Palm (Right) */}
+        <motion.g
+          animate={liteEffectsMode ? undefined : { rotate: [-1.4, 1.1, -1.4] }}
+          transition={{ duration: 5.1, repeat: Infinity, ease: 'easeInOut' }}
+          style={{ transformOrigin: '390px 340px' }}
+          opacity="0.62"
+        >
+          <path d="M392 340Q382 276 364 226" stroke={moodColors.palmFront} strokeWidth="4.5" strokeLinecap="round" fill="none" />
+          <path
+            d="M364 226C380 210 396 212 406 222C390 220 378 224 366 230C384 234 398 242 404 256C388 246 376 240 364 234C374 246 380 258 382 272C372 256 366 244 362 234C350 242 342 254 338 266C342 250 350 238 360 230C344 230 328 236 316 246C330 230 346 224 360 224C346 212 330 208 314 214C334 206 352 212 364 226Z"
+            fill={moodColors.palmFront}
+          />
+        </motion.g>
+      </svg>
+    </div>
+  );
+};
 
 /**
  * Theme-specific App Launch Intro animation overlay.
  */
 export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
+  if (skin.id === 'vice6') {
+    return (
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: [0, 1, 1, 0] }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.95, times: [0, 0.22, 0.72, 1], ease: [0.16, 1, 0.3, 1] }}
+        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-40 overflow-hidden"
+        style={{
+          background:
+            'linear-gradient(165deg, #240B47 0%, #5B145C 52%, #16092B 100%)',
+        }}
+        data-testid="launch-splash-vice6"
+      >
+        <ViceMiamiOverlay liteEffectsMode={false} />
+        <motion.div
+          initial={{ y: 18, scale: 0.86, opacity: 0 }}
+          animate={{ y: 0, scale: 1, opacity: 1 }}
+          transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+          className="relative z-10 flex flex-col items-center gap-2.5"
+        >
+          <ViceLogoArt className="w-28 h-16 drop-shadow-[0_0_24px_rgba(255,70,162,0.55)]" />
+          <span className="font-condensed text-[14px] font-bold tracking-[0.28em] uppercase text-[#FFF5FB]">
+            VICE CITY • VI
+          </span>
+        </motion.div>
+      </motion.div>
+    );
+  }
+
   if (skin.id === 'reckoning') {
     return (
       <motion.div
@@ -363,11 +716,10 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
         className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-40 overflow-hidden"
         style={{
           background:
-            'radial-gradient(circle at 50% 45%, #16442A 0%, #091E12 58%, #040D07 100%)',
+            'radial-gradient(circle at 50% 45%, #16442A 0%, #07160E 60%, #020804 100%)',
         }}
         data-testid="launch-splash-reckoning"
       >
-        {/* Rapid rotating radar sweep ring */}
         <motion.div
           initial={{ rotate: -140, scale: 0.75, opacity: 0 }}
           animate={{ rotate: 0, scale: 1.05, opacity: [0, 0.9, 0.4] }}
@@ -399,7 +751,7 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
         className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-40 overflow-hidden"
         style={{
           background:
-            'radial-gradient(circle at 50% 38%, #8F3B18 0%, #4E1D0C 55%, #270D04 100%)',
+            'radial-gradient(circle at 50% 38%, #8F3B18 0%, #3D1508 58%, #1E0802 100%)',
         }}
         data-testid="launch-splash-mirage"
       >
@@ -409,9 +761,9 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
           transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
           className="flex flex-col items-center gap-3"
         >
-          <MirageSandwormArt className="w-24 h-28 drop-shadow-[0_0_22px_rgba(255,138,43,0.4)]" />
+          <MirageSandwormArt className="w-24 h-28 drop-shadow-[0_0_22px_rgba(255,146,46,0.45)]" />
           <span className="font-condensed text-[15px] font-bold tracking-[0.28em] uppercase text-[#FFAE5C]">
-            MIRAGE
+            ARRAKIS • MIRAGE
           </span>
         </motion.div>
       </motion.div>
@@ -445,7 +797,6 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
     );
   }
 
-  // Charcoal / Matcha / Frost / Velvet / Marigold / Newsprint tailored color-matched splash
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.88 }}
