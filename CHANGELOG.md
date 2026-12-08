@@ -1,5 +1,14 @@
 # Essential Calculate — Changelog
 
+## [1.0.10] — 2026-12-08
+
+Automated Android APK build release (v1.0.10).
+
+### Release
+- Version: 1.0.10
+- Tag: v1.0.10
+- Android versionCode: 10010
+
 ## [1.0.9] — 2026-12-08
 
 Automated Android APK build release (v1.0.9).
