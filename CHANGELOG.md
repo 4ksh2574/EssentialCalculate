@@ -1,5 +1,14 @@
 # Essential Calculate — Changelog
 
+## [1.0.8] — 2026-12-08
+
+Automated Android APK build release (v1.0.8).
+
+### Release
+- Version: 1.0.8
+- Tag: v1.0.8
+- Android versionCode: 10008
+
 ## [1.0.7] — 2026-12-07
 
 Automated Android APK build release (v1.0.7).
