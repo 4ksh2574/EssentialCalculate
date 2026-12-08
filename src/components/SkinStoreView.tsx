@@ -58,11 +58,11 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
 
   return (
     <motion.div
-      initial={{ x: '24%', opacity: 0 }}
+      initial={{ x: '22%', opacity: 0 }}
       animate={{ x: 0, opacity: 1 }}
-      exit={{ x: '24%', opacity: 0 }}
-      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-      className={`relative flex flex-col h-full w-full select-none ${
+      exit={{ x: '22%', opacity: 0 }}
+      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+      className={`relative flex flex-col h-full w-full select-none will-change-transform ${
         skin.isBlueprint ? 'bg-blueprint-grid' : ''
       }`}
       style={{ backgroundColor: skin.canvasBg, color: skin.ink }}
@@ -87,7 +87,7 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
       <div className="flex-1 overflow-y-auto px-5 pb-[max(40px,env(safe-area-inset-bottom))] no-scrollbar">
         {/* CURATED TOP PEDESTAL: SYSTEM + MAIN 4 CORE ORIGINALS */}
         <section
-          className="rounded-2xl p-4 mb-4 border"
+          className="rounded-2xl p-4 mb-4 border contain-card"
           style={{
             backgroundColor: skin.cardBg,
             borderColor: skin.divider,
@@ -214,7 +214,7 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
 
         {/* SYSTEM WALLPAPER MATERIAL 3 COLOR SOURCE */}
         <section
-          className="rounded-2xl p-3.5 mb-5 border"
+          className="rounded-2xl p-3.5 mb-5 border contain-card"
           style={{
             backgroundColor: skin.cardBg,
             borderColor: skin.divider,
@@ -326,6 +326,7 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
               <img
                 src={viceWallpaper.src}
                 alt={viceWallpaper.label}
+                decoding="async"
                 referrerPolicy="no-referrer"
                 className="pointer-events-none absolute inset-0 w-full h-full object-cover"
                 style={{ objectPosition: viceWallpaper.objectPosition || 'center center' }}
@@ -395,6 +396,8 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
                       <img
                         src={wp.src}
                         alt={wp.label}
+                        loading="lazy"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover"
                         style={{ objectPosition: wp.objectPosition || 'center center' }}
@@ -522,6 +525,8 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
                       <img
                         src={cardWallpaper.src}
                         alt={cardWallpaper.label}
+                        loading="lazy"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         className="pointer-events-none absolute inset-0 w-full h-full object-cover"
                         style={{ objectPosition: cardWallpaper.objectPosition || 'center center' }}
@@ -639,6 +644,8 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
                     <img
                       src={wp.src}
                       alt={wp.label}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                       style={{ objectPosition: wp.objectPosition || 'center center' }}

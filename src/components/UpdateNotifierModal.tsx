@@ -26,15 +26,15 @@ export const UpdateNotifierModal: React.FC<UpdateNotifierModalProps> = ({
   return (
     <AnimatePresence>
       {open && release && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]">
+        <div className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
           <motion.div
-            initial={{ scale: 0.94, opacity: 0, y: 12 }}
+            initial={{ scale: 0.95, opacity: 0, y: 12 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
-            exit={{ scale: 0.94, opacity: 0, y: 12 }}
+            exit={{ scale: 0.95, opacity: 0, y: 10 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             role="dialog"
             aria-label="App Update Available"
-            className="w-full rounded-3xl p-5 shadow-2xl"
+            className="w-full rounded-3xl p-5 shadow-2xl will-change-transform"
             style={{ backgroundColor: skin.sheetBg, color: skin.ink }}
           >
             {/* Header */}

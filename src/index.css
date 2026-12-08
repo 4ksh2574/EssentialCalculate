@@ -6,11 +6,17 @@
     --font-legacy: 'Barlow', sans-serif;
     --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
+    --ease-premium: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-snap: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   * {
     -webkit-tap-highlight-color: transparent;
     box-sizing: border-box;
+  }
+
+  button, a, [role="button"], [role="switch"], input[type="range"] {
+    touch-action: manipulation;
   }
 
   html, body, #root {
@@ -22,6 +28,8 @@
     overflow: hidden;
     font-family: var(--font-sans);
     overscroll-behavior: none;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 }
 
@@ -45,6 +53,7 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Blueprint grid background */
@@ -53,6 +62,55 @@
     linear-gradient(to right, rgba(255, 255, 255, 0.075) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255, 255, 255, 0.075) 1px, transparent 1px);
   background-size: 24px 24px;
+}
+
+/* Tactile Keypad Press Mechanics (GPU-composited, immediate pointer feedback) */
+.calc-key {
+  transform: translate3d(0, 0, 0) scale(1);
+  transition: transform 170ms var(--ease-premium);
+  will-change: transform;
+}
+
+.calc-key:active,
+.calc-key[data-pressed="true"] {
+  transform: translate3d(0, 0, 0) scale(0.91);
+  transition-duration: 55ms;
+  transition-timing-function: ease-out;
+}
+
+.calc-key-halo {
+  transform: translate3d(0, 0, 0) scale(0.72);
+  opacity: 0;
+  transition:
+    transform 170ms var(--ease-premium),
+    opacity 150ms ease-out;
+}
+
+.calc-key:active .calc-key-halo,
+.calc-key[data-pressed="true"] .calc-key-halo {
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+  transition-duration: 50ms;
+}
+
+/* Interactive 3D Display Stage driven entirely via CSS custom properties */
+.tilt-stage-target {
+  transform: var(--tilt-transform, perspective(900px) rotateX(0deg) rotateY(0deg) scale(1));
+  transition: transform 340ms var(--ease-snap);
+  will-change: transform;
+  transform-style: preserve-3d;
+}
+
+[data-tilt-active="true"] .tilt-stage-target {
+  transition: transform 45ms linear;
+}
+
+.tilt-shadow-layer {
+  transform: translate3d(var(--tilt-shadow-tx, 0px), var(--tilt-shadow-ty, 0px), 0);
+}
+
+.tilt-blueprint-layer {
+  transform: translate3d(var(--tilt-bp-tx, 0px), var(--tilt-bp-ty, 0px), 0);
 }
 
 /* Range slider styling */
@@ -75,11 +133,11 @@ input[type="range"].pop-slider::-webkit-slider-thumb {
   border: 2.5px solid var(--slider-thumb-ring, #FFFFFF);
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
   cursor: pointer;
-  transition: transform 0.15s ease;
+  transition: transform 140ms var(--ease-premium);
 }
 
 input[type="range"].pop-slider::-webkit-slider-thumb:active {
-  transform: scale(1.15);
+  transform: scale(1.16);
 }
 
 input[type="range"].pop-slider::-moz-range-thumb {
@@ -95,103 +153,201 @@ input[type="range"].pop-slider::-moz-range-thumb {
 @keyframes calcDigitPop {
   0% {
     opacity: 0;
-    transform: translateY(14px) scale(0.68);
+    transform: translate3d(0, 10px, 0) scale(0.76);
   }
-  70% {
+  68% {
     opacity: 1;
-    transform: translateY(-2px) scale(1.04);
+    transform: translate3d(0, -1px, 0) scale(1.025);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 @keyframes calcAnswerImpact {
   0% {
-    opacity: 0.45;
-    transform: scale(0.84);
+    opacity: 0.58;
+    transform: translate3d(0, 3px, 0) scale(0.91);
   }
-  52% {
+  55% {
     opacity: 1;
-    transform: scale(1.06);
+    transform: translate3d(0, 0, 0) scale(1.03);
   }
   100% {
     opacity: 1;
-    transform: scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 @keyframes calcClearSwoosh {
   0% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+    opacity: 0.9;
+    transform: translate3d(0, 0, 0) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translateY(-34px) scale(0.82);
+    transform: translate3d(0, -30px, 0) scale(0.86);
   }
 }
 
 @keyframes calcExprIn {
   0% {
     opacity: 0;
-    transform: translateY(5px) scale(0.92);
+    transform: translate3d(0, 4px, 0) scale(0.95);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 .anim-digit-pop {
-  animation: calcDigitPop 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: calcDigitPop 130ms var(--ease-snap) both;
 }
 
 .anim-answer-impact {
-  animation: calcAnswerImpact 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: calcAnswerImpact 200ms var(--ease-premium) both;
 }
 
 .anim-clear-swoosh {
-  animation: calcClearSwoosh 190ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: calcClearSwoosh 170ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 .anim-expr-in {
-  animation: calcExprIn 120ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: calcExprIn 110ms var(--ease-snap) both;
 }
 
 @keyframes exprTypePulse {
   0% {
     opacity: 0.72;
-    transform: translateY(1px);
+    transform: translate3d(0, 1px, 0);
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 .anim-expr-type {
-  animation: exprTypePulse 130ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: exprTypePulse 110ms var(--ease-snap) both;
 }
 
 @keyframes headlineStampPop {
   0% {
     opacity: 0;
-    transform: scale(0.76) translateY(8px);
+    transform: translate3d(0, 7px, 0) scale(0.82);
   }
-  60% {
+  62% {
     opacity: 1;
-    transform: scale(1.04) translateY(-2px);
+    transform: translate3d(0, -1px, 0) scale(1.03);
   }
   100% {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 .anim-headline-pop {
-  animation: headlineStampPop 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: headlineStampPop 260ms var(--ease-premium) both;
+}
+
+/* Compositor-only ambient theme motion (no JS timers) */
+@keyframes spiceDrift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  35% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -54px, 0);
+  }
+}
+
+.anim-spice-mote {
+  animation: spiceDrift var(--spice-dur, 5s) ease-out var(--spice-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes palmSway {
+  0%, 100% {
+    transform: rotate(-1.1deg);
+  }
+  50% {
+    transform: rotate(1.2deg);
+  }
+}
+
+.anim-palm-sway {
+  animation: palmSway var(--palm-dur, 6s) ease-in-out infinite;
+  will-change: transform;
+}
+
+/* GPU-composited radial starburst rays (replaces per-frame SVG x1/y1 JS mutations) */
+@keyframes starburstRayShoot {
+  0% {
+    opacity: 0.95;
+    transform: rotate(var(--ray-angle, 0deg)) translate3d(var(--ray-start, 56px), 0, 0) scaleX(1);
+  }
+  65% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--ray-angle, 0deg)) translate3d(var(--ray-end, 112px), 0, 0) scaleX(0.55);
+  }
+}
+
+.anim-starburst-ray {
+  animation: starburstRayShoot var(--ray-dur, 320ms) var(--ease-premium) both;
+  will-change: transform, opacity;
+}
+
+@keyframes detectiveRayShoot {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--ray-angle, 0deg)) translate3d(var(--ray-start, 20px), 0, 0) scaleX(0.35);
+  }
+  28% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--ray-angle, 0deg)) translate3d(var(--ray-end, 185px), 0, 0) scaleX(1.05);
+  }
+}
+
+.anim-detective-ray {
+  animation: detectiveRayShoot 980ms var(--ease-premium) var(--ray-delay, 340ms) both;
+  will-change: transform, opacity;
+}
+
+@keyframes detectiveDotBurst {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.4);
+  }
+  32% {
+    opacity: 1;
+    transform: translate3d(var(--dot-mid-x, 0px), var(--dot-mid-y, 0px), 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dot-end-x, 0px), var(--dot-end-y, 0px), 0) scale(0.65);
+  }
+}
+
+.anim-detective-dot {
+  animation: detectiveDotBurst 920ms var(--ease-premium) 380ms both;
+  will-change: transform, opacity;
+}
+
+/* Layout containment helpers for fast scrolling cards/sheets */
+.contain-card {
+  contain: layout style;
 }
 
 @media (prefers-reduced-motion: reduce) {

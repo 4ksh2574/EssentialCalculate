@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ALL_SKINS, DEFAULT_THEME_WALLPAPERS } from './data/skins';
 import { APP_ICON_BY_ID } from './data/appIconsRegistry';
 import { buildDynaprintSkin } from './logic/wallpaperTheme';
@@ -417,7 +417,7 @@ export default function App() {
   // Dismiss launch intro automatically
   useEffect(() => {
     if (!showLaunchIntro) return;
-    const t = window.setTimeout(() => setShowLaunchIntro(false), 950);
+    const t = window.setTimeout(() => setShowLaunchIntro(false), 680);
     return () => window.clearTimeout(t);
   }, [showLaunchIntro]);
 
@@ -1149,8 +1149,9 @@ export default function App() {
   const isMobileApk = typeof window !== 'undefined' && isMobileOrApkContext();
 
   return (
+    <MotionConfig reducedMotion="user">
     <main
-      className={`fixed inset-0 w-full h-full flex items-center justify-center transition-colors duration-300 overflow-hidden ${
+      className={`fixed inset-0 w-full h-full flex items-center justify-center transition-colors duration-200 overflow-hidden ${
         isMobileApk ? '' : 'md:static md:inset-auto md:h-dvh'
       }`}
       style={{ backgroundColor: isMobileApk ? skin.canvasBg : skin.studioBg }}
@@ -1550,13 +1551,13 @@ export default function App() {
         <AnimatePresence>
           {toastMsg && (
             <motion.div
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 10 }}
-              transition={{ duration: 0.16 }}
+              initial={{ opacity: 0, y: 12, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.98 }}
+              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
               role="status"
               aria-live="polite"
-              className="pointer-events-none absolute bottom-5 inset-x-5 z-[60] px-4 py-3 rounded-xl shadow-xl font-condensed text-[13px] font-bold tracking-wider uppercase"
+              className="pointer-events-none absolute bottom-5 inset-x-5 z-[60] px-4 py-3 rounded-xl shadow-xl font-condensed text-[13px] font-bold tracking-wider uppercase will-change-transform"
               style={{
                 backgroundColor: skin.toastBg,
                 color: skin.toastText,
@@ -1568,5 +1569,6 @@ export default function App() {
         </AnimatePresence>
       </div>
     </main>
+    </MotionConfig>
   );
 }

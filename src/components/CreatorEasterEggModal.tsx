@@ -76,28 +76,28 @@ export const CreatorEasterEggModal: React.FC<CreatorEasterEggModalProps> = ({
         >
           <div
             onClick={onClose}
-            className="absolute inset-0 bg-black/55 backdrop-blur-[3px]"
+            className="absolute inset-0 bg-black/62"
           />
 
           <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 14 }}
+            initial={{ opacity: 0, scale: 0.95, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{
               opacity: 0,
-              scale: 0.95,
-              y: 10,
-              transition: { duration: 0.15, ease: 'easeOut' },
+              scale: 0.96,
+              y: 8,
+              transition: { duration: 0.14, ease: 'easeOut' },
             }}
             transition={
               liteEffectsMode
                 ? { duration: 0.16 }
-                : { type: 'spring', stiffness: 380, damping: 28 }
+                : { type: 'spring', stiffness: 460, damping: 34, mass: 0.85 }
             }
             role="dialog"
             aria-modal="true"
             aria-label="Creator Easter Egg 2574"
             data-testid="easter-egg-modal"
-            className="relative z-10 w-full max-w-[376px] max-h-[92%] rounded-[26px] shadow-2xl border overflow-hidden flex flex-col"
+            className="relative z-10 w-full max-w-[376px] max-h-[92%] rounded-[26px] shadow-2xl border overflow-hidden flex flex-col will-change-transform"
             style={{
               backgroundColor: skin.sheetBg,
               borderColor: skin.divider,
@@ -153,6 +153,7 @@ export const CreatorEasterEggModal: React.FC<CreatorEasterEggModalProps> = ({
                   <img
                     src={portraitSrc}
                     alt="Creator portrait cutout"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     data-testid="easter-egg-portrait"
                     className="h-full w-full object-contain object-bottom transition-opacity duration-300"
@@ -175,6 +176,7 @@ export const CreatorEasterEggModal: React.FC<CreatorEasterEggModalProps> = ({
                         src={wavePortraitSrc}
                         alt=""
                         aria-hidden="true"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         className="h-full w-full object-contain object-bottom"
                         style={{
@@ -187,6 +189,7 @@ export const CreatorEasterEggModal: React.FC<CreatorEasterEggModalProps> = ({
                         src={wavePortraitSrc}
                         alt=""
                         aria-hidden="true"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         initial={{ rotate: 0 }}
                         animate={

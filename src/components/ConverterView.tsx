@@ -175,11 +175,11 @@ export const ConverterView: React.FC<ConverterViewProps> = ({
 
   return (
     <motion.div
-      initial={{ x: '24%', opacity: 0 }}
+      initial={{ x: '22%', opacity: 0 }}
       animate={{ x: 0, opacity: 1 }}
-      exit={{ x: '24%', opacity: 0 }}
-      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-      className={`relative flex flex-col h-full w-full select-none ${
+      exit={{ x: '22%', opacity: 0 }}
+      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+      className={`relative flex flex-col h-full w-full select-none will-change-transform ${
         skin.isBlueprint ? 'bg-blueprint-grid' : ''
       }`}
       style={{ backgroundColor: skin.canvasBg, color: skin.ink }}
@@ -374,6 +374,12 @@ export const ConverterView: React.FC<ConverterViewProps> = ({
             <button
               key={k.id}
               type="button"
+              onPointerDown={(e) => {
+                e.currentTarget.setAttribute('data-pressed', 'true');
+              }}
+              onPointerUp={(e) => e.currentTarget.removeAttribute('data-pressed')}
+              onPointerLeave={(e) => e.currentTarget.removeAttribute('data-pressed')}
+              onPointerCancel={(e) => e.currentTarget.removeAttribute('data-pressed')}
               onClick={k.onClick}
               aria-label={
                 k.id === 'BS'
@@ -384,7 +390,7 @@ export const ConverterView: React.FC<ConverterViewProps> = ({
                       ? 'Insert last calculator answer'
                       : k.label
               }
-              className="h-[56px] sm:h-[60px] flex items-center justify-center rounded-full cursor-pointer active:scale-90 transition-transform"
+              className="calc-key h-[56px] sm:h-[60px] flex items-center justify-center rounded-full cursor-pointer"
             >
               {k.id === 'BS' ? (
                 <BackspaceIcon color={skin.ink} />

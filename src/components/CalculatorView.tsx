@@ -15,6 +15,7 @@ import {
   MATH_CONSTANTS,
   extractVariablesFromTokens,
 } from '../logic/solver';
+import { computeDisplayTiltEffect } from '../logic/themeEffects';
 import { stringDecimalToFraction } from '../logic/fractions';
 import { evaluateTextExpression, restoreOriginalVariableNames } from '../logic/mathText';
 import { DotMatrixDisplay } from './DotMatrixDisplay';
@@ -334,10 +335,6 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
     };
   }, []);
 
-  const handleKeyPress = (_id: string, action: () => void) => {
-    action();
-  };
-
   const startPasteHold = () => {
     if (display.expressionTokens.length > 0) return;
     if (pasteTimerRef.current) window.clearTimeout(pasteTimerRef.current);
@@ -370,39 +367,6 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
       copyTimerRef.current = null;
     }
   };
-
-  const mainKeys = [
-    [
-      { id: 'C', label: 'C', kind: 'fn', onClick: () => handleKeyPress('C', onClear) },
-      { id: '%', label: '%', kind: 'fn', onClick: () => handleKeyPress('%', onPercent) },
-      { id: 'BS', label: 'BS', kind: 'fn', onClick: () => handleKeyPress('BS', onBackspace) },
-      { id: '÷', label: '÷', kind: 'op', onClick: () => handleKeyPress('÷', () => onOperator('÷')) },
-    ],
-    [
-      { id: '7', label: '7', kind: 'num', onClick: () => handleKeyPress('7', () => onDigit('7')) },
-      { id: '8', label: '8', kind: 'num', onClick: () => handleKeyPress('8', () => onDigit('8')) },
-      { id: '9', label: '9', kind: 'num', onClick: () => handleKeyPress('9', () => onDigit('9')) },
-      { id: '×', label: '×', kind: 'op', onClick: () => handleKeyPress('×', () => onOperator('×')) },
-    ],
-    [
-      { id: '4', label: '4', kind: 'num', onClick: () => handleKeyPress('4', () => onDigit('4')) },
-      { id: '5', label: '5', kind: 'num', onClick: () => handleKeyPress('5', () => onDigit('5')) },
-      { id: '6', label: '6', kind: 'num', onClick: () => handleKeyPress('6', () => onDigit('6')) },
-      { id: '-', label: '−', kind: 'op', onClick: () => handleKeyPress('-', () => onOperator('-')) },
-    ],
-    [
-      { id: '1', label: '1', kind: 'num', onClick: () => handleKeyPress('1', () => onDigit('1')) },
-      { id: '2', label: '2', kind: 'num', onClick: () => handleKeyPress('2', () => onDigit('2')) },
-      { id: '3', label: '3', kind: 'num', onClick: () => handleKeyPress('3', () => onDigit('3')) },
-      { id: '+', label: '+', kind: 'op', onClick: () => handleKeyPress('+', () => onOperator('+')) },
-    ],
-    [
-      { id: '0', label: '0', kind: 'num', onClick: () => handleKeyPress('0', () => onDigit('0')) },
-      { id: '.', label: '.', kind: 'num', onClick: () => handleKeyPress('.', () => onDigit('.')) },
-      { id: '+/-', label: '+/-', kind: 'fn', onClick: () => handleKeyPress('+/-', onToggleSign) },
-      { id: '=', label: '=', kind: 'op', onClick: () => handleKeyPress('=', hasTextMode ? onTextExprSubmit : onEquals) },
-    ],
-  ];
 
   const showPasteTip =
     !detectiveBanner &&
@@ -542,7 +506,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                 type="button"
                 onClick={onOpenHistory}
                 aria-label="History"
-                className="w-10 h-10 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
+                className="w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
                 style={{ color: skin.inkMuted }}
               >
                 <Clock className="w-[19px] h-[19px]" strokeWidth={1.8} />
@@ -553,14 +517,14 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                   <motion.button
                     key="sci-toggle"
                     type="button"
-                    initial={{ opacity: 0, scale: 0.45 }}
+                    initial={{ opacity: 0, scale: 0.65 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.45 }}
-                    transition={{ duration: settings.liteEffectsMode ? 0.1 : 0.2, ease: [0.16, 1, 0.3, 1] }}
+                    exit={{ opacity: 0, scale: 0.65 }}
+                    transition={{ duration: settings.liteEffectsMode ? 0.1 : 0.17, ease: [0.16, 1, 0.3, 1] }}
                     onClick={onToggleSci}
                     aria-label="Scientific functions and formula builder"
                     aria-expanded={sciOpen}
-                    className="w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-200 active:scale-90 cursor-pointer font-bold text-[18px]"
+                    className="w-11 h-11 rounded-full flex items-center justify-center transition-colors duration-150 active:scale-90 cursor-pointer font-bold text-[18px]"
                     style={{
                       backgroundColor: sciOpen ? skin.accent : 'transparent',
                       color: sciOpen ? skin.accentText : skin.inkMuted,
@@ -577,7 +541,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                 onClick={onToggleVars}
                 aria-label="Variables and constants"
                 aria-expanded={varsOpen}
-                className="w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-200 active:scale-90 cursor-pointer font-bold italic text-[17px]"
+                className="w-11 h-11 rounded-full flex items-center justify-center transition-colors duration-150 active:scale-90 cursor-pointer font-bold italic text-[17px]"
                 style={{
                   backgroundColor: varsOpen ? skin.accent : 'transparent',
                   color: varsOpen ? skin.accentText : skin.inkMuted,
@@ -593,7 +557,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                   type="button"
                   onClick={onOpenExport}
                   aria-label="Export expression and result"
-                  className="w-10 h-10 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
+                  className="w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
                   style={{ color: skin.inkMuted }}
                   data-testid="open-export-btn"
                 >
@@ -606,10 +570,10 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                   <motion.button
                     key="converter-toggle"
                     type="button"
-                    initial={{ opacity: 0, scale: 0.45 }}
+                    initial={{ opacity: 0, scale: 0.65 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.45 }}
-                    transition={{ duration: settings.liteEffectsMode ? 0.1 : 0.2, ease: [0.16, 1, 0.3, 1] }}
+                    exit={{ opacity: 0, scale: 0.65 }}
+                    transition={{ duration: settings.liteEffectsMode ? 0.1 : 0.17, ease: [0.16, 1, 0.3, 1] }}
                     onClick={onOpenConverter}
                     aria-label="Unit converter"
                     className="w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
@@ -722,7 +686,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
             }}
             aria-label="GTA VI Vice City theme badge — tap to shift Miami sky"
             title="Tap to cycle Miami sky mood"
-            className="absolute top-1.5 right-5 z-20 p-1 rounded-xl hover:bg-white/10 active:scale-90 transition-all cursor-pointer"
+            className="absolute top-1.5 right-5 z-20 p-1 rounded-xl hover:bg-white/10 active:scale-90 transition-[transform,background-color] duration-150 cursor-pointer"
             data-testid="vice6-mini-logo"
           >
             <ViceLogoArt className="w-12 h-7 drop-shadow-[0_2px_8px_rgba(255,70,162,0.55)]" />
@@ -924,77 +888,71 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
         >
           <TiltDisplayStage
             liteEffectsMode={settings.liteEffectsMode}
+            isMuted={!detectiveBanner && !hasTextMode && display.isMutedZero}
+            isHeadline={Boolean(detectiveBanner)}
             onHoldStart={detectiveBanner ? undefined : startCopyHold}
             onHoldCancel={cancelCopyHold}
           >
-            {({ tiltX, tiltY, isTilting }) =>
-              detectiveBanner ? (
-                <div
-                  className="w-full flex flex-col items-center justify-center"
-                  data-testid="detective-headline-banner"
-                >
-                  <DotMatrixDisplay
-                    value={detectiveBanner.headline}
-                    skin={skin}
-                    legacyFont={settings.legacyFont}
-                    liteEffectsMode={settings.liteEffectsMode}
-                    isHeadline={true}
-                    baseHeight={46}
-                    maxWidth={334}
-                    evaluateTick={evaluateTick}
-                    isEvaluated={true}
-                    tiltX={tiltX}
-                    tiltY={tiltY}
-                    isTilting={isTilting}
-                  />
-                  {detectiveBanner.subNote && (
-                    <div
-                      className="mt-1 font-condensed text-[12.5px] font-bold tracking-wide"
-                      style={{ color: skin.accent }}
-                      data-testid="detective-banner-subnote"
-                    >
-                      {detectiveBanner.subNote}
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={onOpenDetectiveCase}
-                    className="mt-1.5 text-center text-[12px] font-medium leading-snug px-4 max-w-[330px] cursor-pointer hover:underline"
-                    style={{ color: skin.inkMuted }}
-                    data-testid="detective-banner-subtitle"
-                  >
-                    {detectiveBanner.subtitle}
-                  </button>
-                </div>
-              ) : (
+            {detectiveBanner ? (
+              <div
+                className="w-full flex flex-col items-center justify-center"
+                data-testid="detective-headline-banner"
+              >
                 <DotMatrixDisplay
-                  value={formattedMain}
+                  value={detectiveBanner.headline}
                   skin={skin}
                   legacyFont={settings.legacyFont}
                   liteEffectsMode={settings.liteEffectsMode}
-                  isMuted={!hasTextMode && display.isMutedZero}
-                  baseHeight={
-                    showGraph
-                      ? sciOpen || varsOpen
-                        ? 56
-                        : 82
-                      : sciOpen && varsOpen
-                        ? 72
-                        : sciOpen || varsOpen
-                          ? 88
-                          : 132
-                  }
-                  maxWidth={326}
+                  isHeadline={true}
+                  baseHeight={46}
+                  maxWidth={334}
                   evaluateTick={evaluateTick}
-                  clearTick={clearTick}
-                  replaceTick={replaceTick}
-                  isEvaluated={hasTextMode ? Boolean(textEval?.ok) : calcState.justEvaluated}
-                  tiltX={tiltX}
-                  tiltY={tiltY}
-                  isTilting={isTilting}
+                  isEvaluated={true}
                 />
-              )
-            }
+                {detectiveBanner.subNote && (
+                  <div
+                    className="mt-1 font-condensed text-[12.5px] font-bold tracking-wide"
+                    style={{ color: skin.accent }}
+                    data-testid="detective-banner-subnote"
+                  >
+                    {detectiveBanner.subNote}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={onOpenDetectiveCase}
+                  className="mt-1.5 text-center text-[12px] font-medium leading-snug px-4 max-w-[330px] cursor-pointer hover:underline"
+                  style={{ color: skin.inkMuted }}
+                  data-testid="detective-banner-subtitle"
+                >
+                  {detectiveBanner.subtitle}
+                </button>
+              </div>
+            ) : (
+              <DotMatrixDisplay
+                value={formattedMain}
+                skin={skin}
+                legacyFont={settings.legacyFont}
+                liteEffectsMode={settings.liteEffectsMode}
+                isMuted={!hasTextMode && display.isMutedZero}
+                baseHeight={
+                  showGraph
+                    ? sciOpen || varsOpen
+                      ? 56
+                      : 82
+                    : sciOpen && varsOpen
+                      ? 72
+                      : sciOpen || varsOpen
+                        ? 88
+                        : 132
+                }
+                maxWidth={326}
+                evaluateTick={evaluateTick}
+                clearTick={clearTick}
+                replaceTick={replaceTick}
+                isEvaluated={hasTextMode ? Boolean(textEval?.ok) : calcState.justEvaluated}
+              />
+            )}
           </TiltDisplayStage>
 
           {/* Dual Rational Fraction Output alongside messy decimals */}
@@ -1303,7 +1261,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: settings.liteEffectsMode ? 0.14 : 0.22, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: settings.liteEffectsMode ? 0.12 : 0.18, ease: [0.16, 1, 0.3, 1] }}
             className="relative z-10 overflow-hidden px-4 shrink-0"
             data-testid="variables-constants-drawer"
           >
@@ -1409,81 +1367,184 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
         )}
       </AnimatePresence>
 
-      {/* Main 4 x 5 Keypad */}
+      {/* Main 4 x 5 Keypad (memoized for zero typing lag) */}
       <motion.div
-        initial={showLaunchIntro ? { opacity: 0, y: 18 } : false}
+        initial={showLaunchIntro ? { opacity: 0, y: 12 } : false}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, delay: showLaunchIntro ? 0.25 : 0, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.34, delay: showLaunchIntro ? 0.14 : 0, ease: [0.16, 1, 0.3, 1] }}
         className="relative z-10 px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-1 shrink-0"
       >
-        <div className="grid grid-cols-4 gap-1">
-          {mainKeys.flat().map((k) => {
-            const isOp = k.kind === 'op';
-            const isFn = k.kind === 'fn';
-
-            return (
-              <button
-                key={k.id}
-                type="button"
-                onClick={k.onClick}
-                aria-label={
-                  k.id === 'BS'
-                    ? 'Backspace'
-                    : k.id === 'C'
-                      ? 'Clear'
-                      : k.id === '+/-'
-                        ? 'Toggle sign'
-                        : k.id === '='
-                          ? 'Equals'
-                          : k.label
-                }
-                className="group relative h-[clamp(46px,7.1dvh,60px)] flex items-center justify-center cursor-pointer active:scale-90 transition-transform duration-100"
-              >
-                {/* Tactile circular key press feedback via zero-render CSS active */}
-                <span
-                  className="pointer-events-none absolute w-[50px] h-[50px] rounded-full opacity-0 scale-75 group-active:opacity-100 group-active:scale-105 transition-all duration-150"
-                  style={{
-                    backgroundColor: isOp ? skin.accentSoft : skin.keyPressBg,
-                  }}
-                />
-                {k.id === 'BS' ? (
-                  <BackspaceIcon color={skin.inkMuted} />
-                ) : (
-                  <span
-                    className={`relative z-10 font-condensed leading-none tabular-nums ${
-                      k.id === '+/-'
-                        ? 'text-[23px] sm:text-[25px] tracking-tight'
-                        : isOp
-                          ? 'text-[30px] sm:text-[32px]'
-                          : 'text-[30px] sm:text-[32px]'
-                    }`}
-                    style={{
-                      color: isOp ? skin.accent : isFn ? skin.inkMuted : skin.ink,
-                      fontWeight: isOp ? 700 : 600,
-                      textShadow: hasPhotoWallpaper ? '0 2px 10px rgba(0,0,0,0.65)' : undefined,
-                    }}
-                  >
-                    {k.label}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        <MainKeypadGrid
+          skin={skin}
+          hasPhotoWallpaper={hasPhotoWallpaper}
+          hasTextMode={hasTextMode}
+          onDigit={onDigit}
+          onOperator={onOperator}
+          onPercent={onPercent}
+          onToggleSign={onToggleSign}
+          onBackspace={onBackspace}
+          onClear={onClear}
+          onEquals={onEquals}
+          onTextExprSubmit={onTextExprSubmit}
+        />
       </motion.div>
     </div>
   );
 };
 
+interface MainKeypadGridProps {
+  skin: SkinTheme;
+  hasPhotoWallpaper: boolean;
+  hasTextMode: boolean;
+  onDigit: (d: string) => void;
+  onOperator: (op: string) => void;
+  onPercent: () => void;
+  onToggleSign: () => void;
+  onBackspace: () => void;
+  onClear: () => void;
+  onEquals: () => void;
+  onTextExprSubmit: () => void;
+}
+
+const KEY_LAYOUT: Array<{ id: string; label: string; kind: 'fn' | 'num' | 'op'; ariaLabel: string }> = [
+  { id: 'C', label: 'C', kind: 'fn', ariaLabel: 'Clear' },
+  { id: '%', label: '%', kind: 'fn', ariaLabel: '%' },
+  { id: 'BS', label: 'BS', kind: 'fn', ariaLabel: 'Backspace' },
+  { id: '÷', label: '÷', kind: 'op', ariaLabel: '÷' },
+  { id: '7', label: '7', kind: 'num', ariaLabel: '7' },
+  { id: '8', label: '8', kind: 'num', ariaLabel: '8' },
+  { id: '9', label: '9', kind: 'num', ariaLabel: '9' },
+  { id: '×', label: '×', kind: 'op', ariaLabel: '×' },
+  { id: '4', label: '4', kind: 'num', ariaLabel: '4' },
+  { id: '5', label: '5', kind: 'num', ariaLabel: '5' },
+  { id: '6', label: '6', kind: 'num', ariaLabel: '6' },
+  { id: '-', label: '−', kind: 'op', ariaLabel: '−' },
+  { id: '1', label: '1', kind: 'num', ariaLabel: '1' },
+  { id: '2', label: '2', kind: 'num', ariaLabel: '2' },
+  { id: '3', label: '3', kind: 'num', ariaLabel: '3' },
+  { id: '+', label: '+', kind: 'op', ariaLabel: '+' },
+  { id: '0', label: '0', kind: 'num', ariaLabel: '0' },
+  { id: '.', label: '.', kind: 'num', ariaLabel: '.' },
+  { id: '+/-', label: '+/-', kind: 'fn', ariaLabel: 'Toggle sign' },
+  { id: '=', label: '=', kind: 'op', ariaLabel: 'Equals' },
+];
+
+const MainKeypadGrid: React.FC<MainKeypadGridProps> = React.memo(({
+  skin,
+  hasPhotoWallpaper,
+  hasTextMode,
+  onDigit,
+  onOperator,
+  onPercent,
+  onToggleSign,
+  onBackspace,
+  onClear,
+  onEquals,
+  onTextExprSubmit,
+}) => {
+  const dispatchKey = (id: string) => {
+    switch (id) {
+      case 'C':
+        onClear();
+        break;
+      case '%':
+        onPercent();
+        break;
+      case 'BS':
+        onBackspace();
+        break;
+      case '+/-':
+        onToggleSign();
+        break;
+      case '=':
+        if (hasTextMode) onTextExprSubmit();
+        else onEquals();
+        break;
+      case '÷':
+      case '×':
+      case '-':
+      case '+':
+        onOperator(id);
+        break;
+      default:
+        onDigit(id);
+        break;
+    }
+  };
+
+  return (
+    <div className="grid grid-cols-4 gap-1 contain-card">
+      {KEY_LAYOUT.map((k) => {
+        const isOp = k.kind === 'op';
+        const isFn = k.kind === 'fn';
+
+        return (
+          <button
+            key={k.id}
+            type="button"
+            onPointerDown={(e) => {
+              e.currentTarget.setAttribute('data-pressed', 'true');
+            }}
+            onPointerUp={(e) => {
+              e.currentTarget.removeAttribute('data-pressed');
+            }}
+            onPointerCancel={(e) => {
+              e.currentTarget.removeAttribute('data-pressed');
+            }}
+            onPointerLeave={(e) => {
+              e.currentTarget.removeAttribute('data-pressed');
+            }}
+            onClick={() => dispatchKey(k.id)}
+            aria-label={k.ariaLabel}
+            className="calc-key relative h-[clamp(46px,7.1dvh,60px)] flex items-center justify-center cursor-pointer"
+          >
+            {/* Tactile circular key press halo via zero-render GPU compositor */}
+            <span
+              className="calc-key-halo pointer-events-none absolute w-[52px] h-[52px] rounded-full"
+              style={{
+                backgroundColor: isOp ? skin.accentSoft : skin.keyPressBg,
+              }}
+            />
+            {k.id === 'BS' ? (
+              <BackspaceIcon color={skin.inkMuted} />
+            ) : (
+              <span
+                className={`relative z-10 font-condensed leading-none tabular-nums ${
+                  k.id === '+/-'
+                    ? 'text-[23px] sm:text-[25px] tracking-tight'
+                    : 'text-[30px] sm:text-[32px]'
+                }`}
+                style={{
+                  color: isOp ? skin.accent : isFn ? skin.inkMuted : skin.ink,
+                  fontWeight: isOp ? 700 : 600,
+                  textShadow: hasPhotoWallpaper ? '0 2px 10px rgba(0,0,0,0.65)' : undefined,
+                }}
+              >
+                {k.label}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+});
+
+MainKeypadGrid.displayName = 'MainKeypadGrid';
+
 interface TiltDisplayStageProps {
   liteEffectsMode: boolean;
+  isMuted: boolean;
+  isHeadline: boolean;
   onHoldStart?: () => void;
   onHoldCancel?: () => void;
-  children: (tilt: { tiltX: number; tiltY: number; isTilting: boolean }) => React.ReactNode;
+  children: React.ReactNode;
 }
 
 const TiltDisplayStage: React.FC<TiltDisplayStageProps> = ({
   liteEffectsMode,
+  isMuted,
+  isHeadline,
   onHoldStart,
   onHoldCancel,
   children,
@@ -1491,37 +1552,69 @@ const TiltDisplayStage: React.FC<TiltDisplayStageProps> = ({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const startPtRef = useRef<{ x: number; y: number } | null>(null);
   const pointerDownRef = useRef(false);
-  const [tilt, setTilt] = useState<{ x: number; y: number; active: boolean }>({
-    x: 0,
-    y: 0,
-    active: false,
-  });
+  const rafRef = useRef<number | null>(null);
+  const pendingCoordsRef = useRef<{ clientX: number; clientY: number } | null>(null);
+
+  const applyTiltStyles = (normX: number, normY: number, isTilting: boolean) => {
+    const el = stageRef.current;
+    if (!el) return;
+    const baseShadowDx = isMuted ? 2.4 : isHeadline ? 3.8 : 3.6;
+    const baseShadowDy = isMuted ? 3.0 : isHeadline ? 4.6 : 4.4;
+    const effect = computeDisplayTiltEffect({
+      normX,
+      normY,
+      isTilting,
+      liteEffectsMode,
+      baseShadowDx,
+      baseShadowDy,
+    });
+    el.style.setProperty('--tilt-transform', effect.transform);
+    el.style.setProperty('--tilt-shadow-tx', `${effect.shadowShiftX}px`);
+    el.style.setProperty('--tilt-shadow-ty', `${effect.shadowShiftY}px`);
+    el.style.setProperty('--tilt-bp-tx', `${effect.blueprintShiftX}px`);
+    el.style.setProperty('--tilt-bp-ty', `${effect.blueprintShiftY}px`);
+    el.setAttribute('data-tilt-active', !liteEffectsMode && isTilting ? 'true' : 'false');
+  };
 
   useEffect(() => {
     if (liteEffectsMode) {
-      setTilt({ x: 0, y: 0, active: false });
+      applyTiltStyles(0, 0, false);
     }
+    return () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
   }, [liteEffectsMode]);
 
-  const computeTilt = (clientX: number, clientY: number) => {
-    const el = stageRef.current;
-    if (!el || liteEffectsMode) return;
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const nx = Math.max(-1, Math.min(1, ((clientX - rect.left) / rect.width - 0.5) * 2));
-    const ny = Math.max(-1, Math.min(1, ((clientY - rect.top) / rect.height - 0.5) * 2));
-    setTilt({
-      x: Number(nx.toFixed(3)),
-      y: Number(ny.toFixed(3)),
-      active: true,
+  const scheduleTiltFromPointer = (clientX: number, clientY: number) => {
+    if (liteEffectsMode) return;
+    pendingCoordsRef.current = { clientX, clientY };
+    if (rafRef.current !== null) return;
+    rafRef.current = window.requestAnimationFrame(() => {
+      rafRef.current = null;
+      const el = stageRef.current;
+      const coords = pendingCoordsRef.current;
+      if (!el || !coords) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const nx = Math.max(-1, Math.min(1, ((coords.clientX - rect.left) / rect.width - 0.5) * 2));
+      const ny = Math.max(-1, Math.min(1, ((coords.clientY - rect.top) / rect.height - 0.5) * 2));
+      applyTiltStyles(nx, ny, true);
     });
   };
 
   const resetTilt = () => {
     startPtRef.current = null;
     pointerDownRef.current = false;
+    pendingCoordsRef.current = null;
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
     onHoldCancel?.();
-    setTilt({ x: 0, y: 0, active: false });
+    applyTiltStyles(0, 0, false);
   };
 
   return (
@@ -1532,7 +1625,7 @@ const TiltDisplayStage: React.FC<TiltDisplayStageProps> = ({
         pointerDownRef.current = true;
         onHoldStart?.();
         if (!liteEffectsMode) {
-          computeTilt(e.clientX, e.clientY);
+          scheduleTiltFromPointer(e.clientX, e.clientY);
         }
       }}
       onPointerMove={(e) => {
@@ -1546,7 +1639,7 @@ const TiltDisplayStage: React.FC<TiltDisplayStageProps> = ({
           }
         }
         if (!liteEffectsMode && (pointerDownRef.current || e.buttons > 0 || e.pointerType === 'mouse')) {
-          computeTilt(e.clientX, e.clientY);
+          scheduleTiltFromPointer(e.clientX, e.clientY);
         }
       }}
       onPointerUp={resetTilt}
@@ -1556,13 +1649,9 @@ const TiltDisplayStage: React.FC<TiltDisplayStageProps> = ({
         liteEffectsMode ? 'touch-pan-y' : 'touch-none'
       }`}
       data-testid="tilt-display-stage"
-      data-tilt-active={tilt.active && !liteEffectsMode ? 'true' : 'false'}
+      data-tilt-active="false"
     >
-      {children({
-        tiltX: liteEffectsMode ? 0 : tilt.x,
-        tiltY: liteEffectsMode ? 0 : tilt.y,
-        isTilting: !liteEffectsMode && tilt.active,
-      })}
+      {children}
     </div>
   );
 };
@@ -1572,45 +1661,32 @@ const StarburstOverlay: React.FC<{ kind: 'equals' | 'clear'; color: string }> = 
   color,
 }) => {
   const rays = kind === 'clear' ? BURST_RAYS_CLEAR : BURST_RAYS_EQUALS;
-  const travel = kind === 'clear' ? 96 : 56;
+  const travel = kind === 'clear' ? 92 : 52;
+  const durMs = kind === 'clear' ? 360 : 300;
 
   return (
-    <motion.svg
-      viewBox="-180 -180 360 360"
-      className="pointer-events-none absolute inset-0 w-full h-full z-20 overflow-visible"
-      initial={{ opacity: 1 }}
-      animate={{ opacity: [1, 0.92, 0] }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: kind === 'clear' ? 0.42 : 0.36, times: [0, 0.45, 1], ease: [0.16, 1, 0.3, 1] }}
+    <div
+      className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center overflow-visible"
       aria-hidden="true"
     >
-      {rays.map((ray, i) => {
-        const rad = (ray.angle * Math.PI) / 180;
-        const cos = Math.cos(rad);
-        const sin = Math.sin(rad);
-        const x1Start = cos * ray.rStart;
-        const y1Start = sin * ray.rStart;
-        const x2Start = cos * (ray.rStart + ray.length);
-        const y2Start = sin * (ray.rStart + ray.length);
-
-        const x1End = cos * (ray.rStart + travel);
-        const y1End = sin * (ray.rStart + travel);
-        const x2End = cos * (ray.rStart + ray.length * 0.65 + travel);
-        const y2End = sin * (ray.rStart + ray.length * 0.65 + travel);
-
-        return (
-          <motion.line
-            key={i}
-            stroke={color}
-            strokeWidth={ray.width + 0.35}
-            strokeLinecap="round"
-            initial={{ x1: x1Start, y1: y1Start, x2: x2Start, y2: y2Start }}
-            animate={{ x1: x1End, y1: y1End, x2: x2End, y2: y2End }}
-            transition={{ duration: kind === 'clear' ? 0.4 : 0.34, ease: [0.16, 1, 0.3, 1] }}
-          />
-        );
-      })}
-    </motion.svg>
+      {rays.map((ray, i) => (
+        <span
+          key={i}
+          className="anim-starburst-ray absolute left-1/2 top-1/2 origin-left rounded-full"
+          style={
+            {
+              width: `${ray.length}px`,
+              height: `${ray.width + 0.35}px`,
+              backgroundColor: color,
+              '--ray-angle': `${ray.angle}deg`,
+              '--ray-start': `${ray.rStart}px`,
+              '--ray-end': `${ray.rStart + travel}px`,
+              '--ray-dur': `${durMs}ms`,
+            } as React.CSSProperties
+          }
+        />
+      ))}
+    </div>
   );
 };
 

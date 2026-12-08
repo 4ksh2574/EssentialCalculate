@@ -52,18 +52,18 @@ export const DetectiveCaseModal: React.FC<DetectiveCaseModalProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.16, ease: 'easeOut' }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/58 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-black/62"
           />
 
           {/* Manila / Newsprint Dossier Folder */}
           <motion.div
-            initial={liteEffectsMode ? { opacity: 0 } : { opacity: 0, y: 24, scale: 0.94, rotate: -1 }}
-            animate={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
-            exit={liteEffectsMode ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.96 }}
-            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 w-full max-w-[366px]"
+            initial={liteEffectsMode ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={liteEffectsMode ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.96 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="relative z-10 w-full max-w-[366px] will-change-transform"
           >
             {/* Top-left Manilla Folder Tab */}
             <div className="inline-block ml-3 px-3.5 py-1 rounded-t-xl bg-[#EAE2CF] text-[#453F35] font-mono-tabular text-[11px] font-bold tracking-[0.12em] uppercase border border-b-0 border-[#D8CEB8]">
@@ -276,72 +276,57 @@ export const DetectiveUnlockOverlay: React.FC<{
             className="absolute inset-0 bg-[#12110F]"
           />
 
-          {/* Phase 2 radial halftone dot explosion + red ink streaks */}
+          {/* Phase 2 radial halftone dot explosion + red ink streaks (pure compositor CSS transforms) */}
           {!liteEffectsMode && (
-            <svg
-              viewBox="-220 -220 440 440"
-              className="relative z-10 w-full h-full max-w-[440px] max-h-[440px] overflow-visible"
+            <div
+              className="relative z-10 w-full h-full max-w-[440px] max-h-[440px] overflow-visible pointer-events-none"
               aria-hidden="true"
             >
-              {REVEAL_RAYS.map((ray, idx) => {
-                const rad = (ray.angle * Math.PI) / 180;
-                const cos = Math.cos(rad);
-                const sin = Math.sin(rad);
-                return (
-                  <motion.line
-                    key={`ray-${idx}`}
-                    stroke={ray.isAccent ? '#C92D22' : '#1A1917'}
-                    strokeWidth={ray.isAccent ? 2.2 : 1.5}
-                    strokeLinecap="round"
-                    initial={{
-                      x1: cos * ray.rStart,
-                      y1: sin * ray.rStart,
-                      x2: cos * (ray.rStart + 8),
-                      y2: sin * (ray.rStart + 8),
-                      opacity: 0,
-                    }}
-                    animate={{
-                      x1: cos * (ray.rEnd - 22),
-                      y1: sin * (ray.rEnd - 22),
-                      x2: cos * ray.rEnd,
-                      y2: sin * ray.rEnd,
-                      opacity: [0, 0, 1, 0],
-                    }}
-                    transition={{
-                      duration: 1.25,
-                      delay: 0.44 + ray.delay,
-                      times: [0, 0.1, 0.35, 1],
-                      ease: [0.16, 1, 0.3, 1],
-                    }}
-                  />
-                );
-              })}
+              {REVEAL_RAYS.map((ray, idx) => (
+                <span
+                  key={`ray-${idx}`}
+                  className="anim-detective-ray absolute left-1/2 top-1/2 origin-left rounded-full"
+                  style={
+                    {
+                      width: '22px',
+                      height: ray.isAccent ? '2.5px' : '1.75px',
+                      marginTop: ray.isAccent ? '-1.25px' : '-0.875px',
+                      backgroundColor: ray.isAccent ? '#C92D22' : '#1A1917',
+                      '--ray-angle': `${ray.angle}deg`,
+                      '--ray-start': `${ray.rStart}px`,
+                      '--ray-end': `${ray.rEnd}px`,
+                      '--ray-delay': `${Math.round((0.36 + ray.delay) * 1000)}ms`,
+                    } as React.CSSProperties
+                  }
+                />
+              ))}
 
               {REVEAL_DOTS.map((dot, idx) => {
                 const rad = (dot.angle * Math.PI) / 180;
                 const tx = Math.cos(rad) * dot.dist;
                 const ty = Math.sin(rad) * dot.dist;
+                const diameter = dot.r * 2;
                 return (
-                  <motion.circle
+                  <span
                     key={`dot-${idx}`}
-                    r={dot.r}
-                    fill={dot.isAccent ? '#C92D22' : '#1A1917'}
-                    initial={{ cx: 0, cy: 0, opacity: 0 }}
-                    animate={{
-                      cx: [0, tx * 0.72, tx * 1.25],
-                      cy: [0, ty * 0.72, ty * 1.25],
-                      opacity: [0, 1, 0],
-                    }}
-                    transition={{
-                      duration: 1.05,
-                      delay: 0.48,
-                      times: [0, 0.35, 1],
-                      ease: [0.16, 1, 0.3, 1],
-                    }}
+                    className="anim-detective-dot absolute left-1/2 top-1/2 rounded-full"
+                    style={
+                      {
+                        width: `${diameter}px`,
+                        height: `${diameter}px`,
+                        marginLeft: `${-dot.r}px`,
+                        marginTop: `${-dot.r}px`,
+                        backgroundColor: dot.isAccent ? '#C92D22' : '#1A1917',
+                        '--dot-mid-x': `${(tx * 0.72).toFixed(1)}px`,
+                        '--dot-mid-y': `${(ty * 0.72).toFixed(1)}px`,
+                        '--dot-end-x': `${(tx * 1.25).toFixed(1)}px`,
+                        '--dot-end-y': `${(ty * 1.25).toFixed(1)}px`,
+                      } as React.CSSProperties
+                    }
                   />
                 );
               })}
-            </svg>
+            </div>
           )}
         </motion.div>
       )}

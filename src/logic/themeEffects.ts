@@ -185,8 +185,12 @@ export interface DisplayTiltOutput {
   scale: number;
   shadowDx: number;
   shadowDy: number;
+  shadowShiftX: number;
+  shadowShiftY: number;
   blueprintDx: number;
   blueprintDy: number;
+  blueprintShiftX: number;
+  blueprintShiftY: number;
   transform: string;
 }
 
@@ -210,8 +214,12 @@ export function computeDisplayTiltEffect({
       scale: 1,
       shadowDx: baseShadowDx,
       shadowDy: baseShadowDy,
+      shadowShiftX: 0,
+      shadowShiftY: 0,
       blueprintDx: 2.6,
       blueprintDy: 3.2,
+      blueprintShiftX: 0,
+      blueprintShiftY: 0,
       transform: 'none',
     };
   }
@@ -221,10 +229,14 @@ export function computeDisplayTiltEffect({
   const rotateXDeg = Number((-ny * 7.5).toFixed(2));
   const rotateYDeg = Number((nx * 8.5).toFixed(2));
   const scale = isTilting ? 1.015 : 1;
-  const shadowDx = Number((baseShadowDx - nx * 2.2).toFixed(2));
-  const shadowDy = Number((baseShadowDy - ny * 2.0).toFixed(2));
-  const blueprintDx = Number((2.4 - nx * 1.4).toFixed(2));
-  const blueprintDy = Number((3.0 - ny * 1.4).toFixed(2));
+  const shadowShiftX = Number((-nx * 2.2).toFixed(2));
+  const shadowShiftY = Number((-ny * 2.0).toFixed(2));
+  const shadowDx = Number((baseShadowDx + shadowShiftX).toFixed(2));
+  const shadowDy = Number((baseShadowDy + shadowShiftY).toFixed(2));
+  const blueprintShiftX = Number((-nx * 1.4).toFixed(2));
+  const blueprintShiftY = Number((-ny * 1.4).toFixed(2));
+  const blueprintDx = Number((2.4 + blueprintShiftX).toFixed(2));
+  const blueprintDy = Number((3.0 + blueprintShiftY).toFixed(2));
 
   return {
     rotateXDeg,
@@ -232,8 +244,12 @@ export function computeDisplayTiltEffect({
     scale,
     shadowDx,
     shadowDy,
+    shadowShiftX,
+    shadowShiftY,
     blueprintDx,
     blueprintDy,
+    blueprintShiftX,
+    blueprintShiftY,
     transform: `perspective(900px) rotateX(${rotateXDeg}deg) rotateY(${rotateYDeg}deg) scale(${scale})`,
   };
 }

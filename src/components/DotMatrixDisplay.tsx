@@ -209,23 +209,20 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
   const patStep = isHeadline ? 3.4 : legacyFont ? 4.0 : 3.7;
   const patRadius = isHeadline ? 0.76 : legacyFont ? 0.92 : 0.86;
 
-  // Subtle, refined 3D extruded shadow + interactive tilt parallax
+  // Static base 3D extruded shadow offset (interactive parallax shifts via GPU CSS vars)
   const baseShadowDx = isMuted ? 2.4 : isHeadline ? 3.8 : 3.6;
   const baseShadowDy = isMuted ? 3.0 : isHeadline ? 4.6 : 4.4;
-  const {
-    shadowDx,
-    shadowDy,
-    blueprintDx,
-    blueprintDy,
-    transform: tiltTransform,
-  } = computeDisplayTiltEffect({
-    normX: tiltX,
-    normY: tiltY,
-    isTilting,
-    liteEffectsMode,
-    baseShadowDx,
-    baseShadowDy,
-  });
+  const fallbackTilt =
+    tiltX !== 0 || tiltY !== 0 || isTilting
+      ? computeDisplayTiltEffect({
+          normX: tiltX,
+          normY: tiltY,
+          isTilting,
+          liteEffectsMode,
+          baseShadowDx,
+          baseShadowDy,
+        })
+      : null;
 
   // Rich crisp block shadow color matching the Pop-Art extruded outline look
   const extrudedShadowColor = isMuted
@@ -235,24 +232,26 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
       : skin.ink;
   const extrudedShadowOpacity = isMuted ? 0.62 : skin.isDark ? 0.9 : 0.86;
 
-  // Trigger clean CSS answer impact on '=' and fresh pop on replace
+  // Trigger clean CSS answer impact on '='; regular typing animates only newly entering digits
   const showEvalImpact = !liteEffectsMode && isEvaluated && evaluateTick > 0 && !isMuted;
-  const impactKey = showEvalImpact ? `eval-${evaluateTick}` : `input-${replaceTick}`;
+  const impactKey = showEvalImpact ? `eval-${evaluateTick}` : 'active';
   const impactClass = isHeadline
     ? liteEffectsMode
       ? ''
       : 'anim-headline-pop'
     : showEvalImpact
       ? 'anim-answer-impact'
-      : !liteEffectsMode && replaceTick > 0 && !isMuted
-        ? 'anim-digit-pop'
-        : '';
+      : '';
 
-  const tiltTransition = liteEffectsMode
-    ? 'none'
-    : isTilting
-      ? 'transform 75ms ease-out'
-      : 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)';
+  const fallbackStyle = fallbackTilt
+    ? ({
+        '--tilt-transform': fallbackTilt.transform,
+        '--tilt-shadow-tx': `${fallbackTilt.shadowShiftX}px`,
+        '--tilt-shadow-ty': `${fallbackTilt.shadowShiftY}px`,
+        '--tilt-bp-tx': `${fallbackTilt.blueprintShiftX}px`,
+        '--tilt-bp-ty': `${fallbackTilt.blueprintShiftY}px`,
+      } as React.CSSProperties)
+    : undefined;
 
   // Headline SVG mode (e.g. "NOW THAT'S A STORY", "SOURCE CONFIRMED", "THAT'S TOO LONG", "EXTRA! EXTRA!")
   if (isHeadline) {
@@ -265,15 +264,14 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
 
     return (
       <div
-        className={`relative flex items-center justify-center select-none w-full ${className}`}
+        className={`relative flex items-center justify-center select-none w-full ${
+          liteEffectsMode ? '' : 'tilt-stage-target'
+        } ${className}`}
         style={{
           height: containerH,
-          transform: tiltTransform,
-          transition: tiltTransition,
-          transformStyle: 'preserve-3d',
+          ...fallbackStyle,
         }}
         data-testid="detective-headline-display"
-        data-tilt-active={!liteEffectsMode && isTilting ? 'true' : 'false'}
       >
         <svg
           width={maxWidth}
@@ -316,8 +314,8 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
             >
               {show3DShadow && (
                 <text
-                  x={estW / 2 + shadowDx}
-                  y={baselineY + shadowDy}
+                  x={estW / 2 + baseShadowDx}
+                  y={baselineY + baseShadowDy}
                   textAnchor="middle"
                   fontFamily={fontFamily}
                   fontWeight={800}
@@ -325,6 +323,7 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
                   letterSpacing={legacyFont ? '-1' : '1.5'}
                   fill={extrudedShadowColor}
                   opacity={extrudedShadowOpacity}
+                  className="tilt-shadow-layer"
                 >
                   {value}
                 </text>
@@ -375,24 +374,28 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
       ),
     );
     const shouldWrap = charCount > 18;
-    const wordDx = (shadowDx * 0.72).toFixed(1);
-    const wordDy = (shadowDy * 0.72).toFixed(1);
-    const shadowOffset = wordSize < 42 ? `${wordDx}px ${wordDy}px 0px` : `${wordDx}px ${wordDy}px 0px`;
+    const wordDx = (baseShadowDx * 0.72).toFixed(1);
+    const wordDy = (baseShadowDy * 0.72).toFixed(1);
+    const shadowOffset = `${wordDx}px ${wordDy}px 0px`;
+    const wordImpactClass = showEvalImpact
+      ? 'anim-answer-impact'
+      : !liteEffectsMode && replaceTick > 0 && !isMuted
+        ? 'anim-digit-pop'
+        : '';
     return (
       <div
         className={`flex items-center justify-center select-none overflow-hidden px-2 ${
           shouldWrap ? 'whitespace-normal' : 'whitespace-nowrap'
-        } ${className}`}
+        } ${liteEffectsMode ? '' : 'tilt-stage-target'} ${className}`}
         style={{
           minHeight: containerH,
           maxWidth: maxWidth + 24,
-          transform: tiltTransform,
-          transition: tiltTransition,
+          ...fallbackStyle,
         }}
       >
         <span
-          key={impactKey}
-          className={`tabular-nums font-bold tracking-tight leading-tight inline-block text-center break-words ${impactClass}`}
+          key={showEvalImpact ? `eval-${evaluateTick}` : `word-${replaceTick}`}
+          className={`tabular-nums font-bold tracking-tight leading-tight inline-block text-center break-words ${wordImpactClass}`}
           style={{
             fontFamily,
             fontSize: `${wordSize}px`,
@@ -410,17 +413,17 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
   }
 
   const blueprintStroke = colorOverride ?? (isMuted ? 'rgba(255,255,255,0.44)' : '#FFFFFF');
+  const replacePrefix = !showEvalImpact && replaceTick > 0 && !isMuted ? `r${replaceTick}-` : '';
 
   return (
     <div
-      className={`relative flex items-center justify-center select-none w-full ${className}`}
+      className={`relative flex items-center justify-center select-none w-full ${
+        liteEffectsMode ? '' : 'tilt-stage-target'
+      } ${className}`}
       style={{
         height: containerH,
-        transform: tiltTransform,
-        transition: tiltTransition,
-        transformStyle: 'preserve-3d',
+        ...fallbackStyle,
       }}
-      data-tilt-active={!liteEffectsMode && isTilting ? 'true' : 'false'}
     >
       {/* Outgoing upward clear swoosh ghost */}
       {swooshGhost && (
@@ -477,11 +480,11 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
             transform: `translate3d(${centeredX}px, ${centeredY}px, 0) scale(${scale})`,
             transformOrigin: '0 0',
             transition: liteEffectsMode
-              ? 'transform 70ms linear'
-              : 'transform 115ms cubic-bezier(0.22, 1, 0.36, 1)',
+              ? 'transform 60ms linear'
+              : 'transform 105ms cubic-bezier(0.22, 1, 0.36, 1)',
           }}
         >
-          {/* Result impact / replace wrapper */}
+          {/* Result impact wrapper */}
           <g
             key={impactKey}
             className={impactClass}
@@ -491,12 +494,12 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
           >
             {slots.map((slot) => (
               <g
-                key={`${legacyFont ? 'L' : 'C'}-${slot.stableKey}`}
+                key={`${legacyFont ? 'L' : 'C'}-${replacePrefix}${slot.stableKey}`}
                 style={{
                   transform: `translate3d(${slot.cx}px, 0, 0)`,
                   transition: liteEffectsMode
-                    ? 'transform 70ms linear'
-                    : 'transform 115ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    ? 'transform 60ms linear'
+                    : 'transform 105ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               >
                 <g
@@ -508,8 +511,8 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
                   {/* Blueprint Wireframe Shadow */}
                   {skin.isBlueprint && !liteEffectsMode && (
                     <text
-                      x={blueprintDx}
-                      y={baselineY + blueprintDy}
+                      x={2.4}
+                      y={baselineY + 3.0}
                       textAnchor="middle"
                       fontFamily={fontFamily}
                       fontWeight={700}
@@ -517,6 +520,7 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
                       fill="none"
                       stroke="rgba(4, 15, 48, 0.35)"
                       strokeWidth={1.6}
+                      className="tilt-blueprint-layer"
                     >
                       {slot.ch}
                     </text>
@@ -525,14 +529,15 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
                   {/* Solid / Crisp Extruded 3D Cast Block Shadow */}
                   {show3DShadow && (
                     <text
-                      x={shadowDx}
-                      y={baselineY + shadowDy}
+                      x={baseShadowDx}
+                      y={baselineY + baseShadowDy}
                       textAnchor="middle"
                       fontFamily={fontFamily}
                       fontWeight={700}
                       fontSize={svgFontSize}
                       fill={extrudedShadowColor}
                       opacity={extrudedShadowOpacity}
+                      className="tilt-shadow-layer"
                     >
                       {slot.ch}
                     </text>

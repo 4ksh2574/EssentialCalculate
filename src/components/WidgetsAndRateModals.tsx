@@ -136,14 +136,15 @@ export const QuickTileModal: React.FC<QuickTileModalProps> = ({
   return (
     <AnimatePresence>
       {open && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]">
+        <div className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
           <motion.div
-            initial={{ scale: 0.94, opacity: 0, y: 12 }}
+            initial={{ scale: 0.95, opacity: 0, y: 12 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
-            exit={{ scale: 0.94, opacity: 0, y: 12 }}
+            exit={{ scale: 0.95, opacity: 0, y: 10 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             role="dialog"
             aria-label="Quick Settings Tile & App Shortcut"
-            className="w-full rounded-3xl p-5 shadow-2xl"
+            className="w-full rounded-3xl p-5 shadow-2xl will-change-transform"
             style={{ backgroundColor: skin.sheetBg, color: skin.ink }}
           >
             <div className="flex items-center justify-between mb-3">
@@ -330,15 +331,15 @@ export const QuickTileOverlay: React.FC<QuickTileOverlayProps> = ({
   return (
     <AnimatePresence>
       {open && (
-        <div className="absolute inset-0 z-50 flex flex-col items-center justify-start pt-5 px-4 bg-black/60 backdrop-blur-[3px]">
+        <div className="absolute inset-0 z-50 flex flex-col items-center justify-start pt-5 px-4 bg-black/65">
           <motion.div
-            initial={{ y: -28, opacity: 0, scale: 0.95 }}
+            initial={{ y: -24, opacity: 0, scale: 0.96 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: -24, opacity: 0, scale: 0.95 }}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            exit={{ y: -20, opacity: 0, scale: 0.96 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             role="dialog"
             aria-label="Quick Tile Calculator"
-            className="w-full rounded-[28px] p-4 shadow-2xl border"
+            className="w-full rounded-[28px] p-4 shadow-2xl border will-change-transform"
             style={{
               backgroundColor: skin.canvasBg,
               color: skin.ink,

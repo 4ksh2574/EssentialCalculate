@@ -43,7 +43,7 @@ export const UnitPickerSheet: React.FC<UnitPickerSheetProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.15, ease: 'easeOut' }}
             onClick={onClose}
             className="absolute inset-0 bg-black/45"
           />
@@ -52,10 +52,10 @@ export const UnitPickerSheet: React.FC<UnitPickerSheetProps> = ({
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
-            transition={{ type: 'spring', damping: 30, stiffness: 340 }}
+            transition={{ type: 'spring', damping: 38, stiffness: 460, mass: 0.85 }}
             role="dialog"
             aria-label={`Select ${category.toLowerCase()} unit`}
-            className={`relative z-10 w-full rounded-t-[26px] shadow-2xl flex flex-col max-h-[78%] min-h-[340px] ${
+            className={`relative z-10 w-full rounded-t-[26px] shadow-2xl flex flex-col max-h-[78%] min-h-[340px] will-change-transform ${
               skin.isBlueprint ? 'bg-blueprint-grid' : ''
             }`}
             style={{ backgroundColor: skin.sheetBg, color: skin.ink }}

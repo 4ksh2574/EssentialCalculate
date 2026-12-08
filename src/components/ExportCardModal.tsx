@@ -115,17 +115,18 @@ export const ExportCardModal: React.FC<ExportCardModalProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/55 backdrop-blur-[2px]"
+          transition={{ duration: 0.16, ease: 'easeOut' }}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60"
           onClick={onClose}
           data-testid="export-card-modal"
         >
           <motion.div
-            initial={{ y: 36, opacity: 0 }}
+            initial={{ y: 28, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 24, opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            exit={{ y: 20, opacity: 0 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[420px] rounded-t-[26px] sm:rounded-[26px] overflow-hidden shadow-2xl border"
+            className="w-full max-w-[420px] rounded-t-[26px] sm:rounded-[26px] overflow-hidden shadow-2xl border will-change-transform"
             style={{
               backgroundColor: skin.cardBg,
               color: skin.ink,

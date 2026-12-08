@@ -95,9 +95,9 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.16, ease: 'easeOut' }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/40"
+            className="absolute inset-0 bg-black/45"
           />
 
           {/* Bottom Sheet */}
@@ -107,12 +107,12 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
             exit={{ y: '100%' }}
             transition={
               settings.liteEffectsMode
-                ? { duration: 0.18, ease: 'easeOut' }
-                : { type: 'spring', damping: 30, stiffness: 330 }
+                ? { duration: 0.16, ease: [0.16, 1, 0.3, 1] }
+                : { type: 'spring', damping: 38, stiffness: 460, mass: 0.85 }
             }
             role="dialog"
             aria-label="Skins and settings"
-            className={`relative z-10 w-full rounded-t-[26px] shadow-2xl flex flex-col max-h-[84%] transition-colors duration-300 ${
+            className={`relative z-10 w-full rounded-t-[26px] shadow-2xl flex flex-col max-h-[84%] transition-colors duration-200 will-change-transform ${
               skin.isBlueprint ? 'bg-blueprint-grid' : ''
             }`}
             style={{ backgroundColor: skin.sheetBg, color: skin.ink }}
@@ -275,7 +275,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
               {/* DEDICATED APP ICON / LAUNCHER LOGO SECTION */}
               <SectionLabel label="APP ICON" color={skin.inkMuted} />
               <div
-                className="rounded-2xl p-4 mb-5"
+                className="rounded-2xl p-4 mb-5 contain-card"
                 style={{ backgroundColor: skin.cardBg }}
                 data-testid="settings-logo-picker"
               >
@@ -284,6 +284,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     <img
                       src={`./icons/${activeIcon.id}.svg`}
                       alt={activeIcon.label}
+                      decoding="async"
                       className="w-12 h-12 rounded-[14px] shadow-md shrink-0 object-cover"
                       data-testid="settings-active-icon-preview"
                     />
@@ -326,7 +327,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                         onClick={() => onSelectAppIcon(entry.id)}
                         aria-label={`Select ${entry.label} app icon`}
                         aria-pressed={active}
-                        className="relative flex flex-col items-center gap-1.5 py-2 px-1 rounded-2xl cursor-pointer active:scale-95 transition-all min-h-[76px]"
+                        className="relative flex flex-col items-center gap-1.5 py-2 px-1 rounded-2xl cursor-pointer active:scale-95 transition-[transform,background-color,border-color] duration-150 min-h-[76px]"
                         style={{
                           backgroundColor: active ? skin.accentSoft : 'transparent',
                           border: `1.5px solid ${active ? skin.accent : 'transparent'}`,
@@ -337,6 +338,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                           <img
                             src={`./icons/${entry.id}.svg`}
                             alt={entry.label}
+                            decoding="async"
                             className="w-full h-full rounded-[13px] shadow-sm object-cover"
                           />
                           {active && (
@@ -488,7 +490,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                             onUpdateSettings({ soundProfile: prof });
                             onVolumePreview(settings.soundVolume, prof);
                           }}
-                          className="py-1.5 px-2.5 rounded-xl font-condensed text-[11px] font-bold tracking-wider uppercase cursor-pointer transition-all active:scale-95"
+                          className="min-h-[34px] py-1.5 px-2.5 rounded-xl font-condensed text-[11px] font-bold tracking-wider uppercase cursor-pointer transition-[transform,background-color,border-color,color] duration-150 active:scale-95"
                           style={{
                             backgroundColor: active ? skin.sheetBg : 'transparent',
                             color: active ? skin.accent : skin.inkMuted,
@@ -743,7 +745,7 @@ const ToggleRow: React.FC<ToggleRowProps> = ({
     >
       <motion.span
         animate={{ x: checked ? 20 : 0 }}
-        transition={{ type: 'spring', stiffness: 540, damping: 30 }}
+        transition={{ type: 'spring', stiffness: 620, damping: 32, mass: 0.7 }}
         className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm"
       />
     </button>
@@ -786,7 +788,7 @@ const ActionRow: React.FC<ActionRowProps> = ({
     <button
       type="button"
       onClick={onAction}
-      className="font-condensed text-[13px] font-bold tracking-wider uppercase cursor-pointer active:scale-95 transition-transform shrink-0"
+      className="min-h-[36px] px-2 -mr-2 font-condensed text-[13px] font-bold tracking-wider uppercase cursor-pointer active:scale-95 transition-transform shrink-0"
       style={{ color: skin.accent }}
     >
       {actionLabel}

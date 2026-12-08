@@ -382,8 +382,8 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
           initial={{ height: 0, opacity: 0 }}
           animate={{ height: 'auto', opacity: 1 }}
           exit={{ height: 0, opacity: 0 }}
-          transition={{ duration: liteEffectsMode ? 0.14 : 0.22, ease: [0.16, 1, 0.3, 1] }}
-          className="relative z-20 px-4 shrink-0"
+          transition={{ duration: liteEffectsMode ? 0.11 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+          className="relative z-20 px-4 shrink-0 will-change-[height,opacity]"
           data-testid="sci-and-formula-drawer"
         >
           {/* Variable & Function Auto-Suggestion Popover */}
@@ -583,7 +583,7 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
               <div className="space-y-1.5">
                 {/* Free-Form Syntax-Highlighted Input */}
                 <div
-                  className="relative flex items-center h-10 rounded-xl border transition-all duration-150 px-2.5 gap-1.5"
+                  className="relative flex items-center h-10 rounded-xl border transition-[border-color,box-shadow] duration-150 px-2.5 gap-1.5"
                   style={{
                     backgroundColor: skin.cardBg,
                     borderColor: typingActive || isFocused ? skin.accent : skin.divider,

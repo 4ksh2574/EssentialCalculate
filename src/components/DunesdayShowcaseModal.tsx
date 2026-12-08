@@ -105,12 +105,12 @@ export const DunesdayShowcaseModal: React.FC<DunesdayShowcaseModalProps> = ({
 
   return (
     <AnimatePresence>
-      <div className="absolute inset-0 z-50 flex items-center justify-center p-3.5 sm:p-4 bg-black/70 backdrop-blur-[2px]">
+      <div className="absolute inset-0 z-50 flex items-center justify-center p-3.5 sm:p-4 bg-black/72">
         <motion.div
-          initial={{ scale: 0.94, opacity: 0, y: 18 }}
+          initial={{ scale: 0.95, opacity: 0, y: 14 }}
           animate={{ scale: 1, opacity: 1, y: 0 }}
-          exit={{ scale: 0.94, opacity: 0, y: 14 }}
-          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          exit={{ scale: 0.95, opacity: 0, y: 12 }}
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
           role="dialog"
           aria-label={
             view === 'hub'
@@ -191,7 +191,7 @@ export const DunesdayShowcaseModal: React.FC<DunesdayShowcaseModalProps> = ({
                     playCalcSound(soundEnabled, Math.max(soundVolume, 45), 'mirage', 'digit');
                     onChangeView('mirage');
                   }}
-                  className="group rounded-2xl p-2.5 bg-[#1F0D05] border border-amber-500/25 hover:border-amber-400/60 transition-all cursor-pointer active:scale-[0.98] flex flex-col"
+                  className="group rounded-2xl p-2.5 bg-[#1F0D05] border border-amber-500/25 hover:border-amber-400/60 transition-[transform,border-color] duration-150 cursor-pointer active:scale-[0.98] flex flex-col"
                 >
                   <div className="relative h-36 rounded-xl overflow-hidden bg-gradient-to-b from-[#7D2B0D] via-[#481B0B] to-[#230A02] flex items-center justify-center mb-2.5">
                     <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded text-[8px] font-bold tracking-wider uppercase bg-[#FF922E] text-[#230A02]">
@@ -214,7 +214,7 @@ export const DunesdayShowcaseModal: React.FC<DunesdayShowcaseModalProps> = ({
                     playCalcSound(soundEnabled, Math.max(soundVolume, 45), 'reckoning', 'digit');
                     onChangeView('reckoning');
                   }}
-                  className="group rounded-2xl p-2.5 bg-[#09180F] border border-emerald-500/25 hover:border-emerald-400/60 transition-all cursor-pointer active:scale-[0.98] flex flex-col"
+                  className="group rounded-2xl p-2.5 bg-[#09180F] border border-emerald-500/25 hover:border-emerald-400/60 transition-[transform,border-color] duration-150 cursor-pointer active:scale-[0.98] flex flex-col"
                 >
                   <div className="relative h-36 rounded-xl overflow-hidden bg-gradient-to-b from-[#16442A] via-[#0B2214] to-[#040D07] flex items-center justify-center mb-2.5">
                     <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded text-[8px] font-bold tracking-wider uppercase bg-[#3CE87A] text-[#051A0D]">
@@ -265,6 +265,7 @@ export const DunesdayShowcaseModal: React.FC<DunesdayShowcaseModalProps> = ({
                     <img
                       src={activeWallpaper.src}
                       alt={activeWallpaper.label}
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       className="pointer-events-none absolute inset-0 w-full h-full object-cover"
                       style={{ objectPosition: activeWallpaper.objectPosition || 'center center' }}
@@ -287,7 +288,7 @@ export const DunesdayShowcaseModal: React.FC<DunesdayShowcaseModalProps> = ({
                       initial={{ opacity: 0, rotateY: -70, scale: 0.92 }}
                       animate={{ opacity: 1, rotateY: 0, scale: 1 }}
                       exit={{ opacity: 0, rotateY: 70, scale: 0.92 }}
-                      transition={{ duration: 0.28 }}
+                      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                       className="relative z-10 flex flex-col items-center justify-center h-full w-full"
                     >
                       <span
@@ -312,7 +313,7 @@ export const DunesdayShowcaseModal: React.FC<DunesdayShowcaseModalProps> = ({
                       initial={{ opacity: 0, rotateY: -70, scale: 0.92 }}
                       animate={{ opacity: 1, rotateY: 0, scale: 1 }}
                       exit={{ opacity: 0, rotateY: 70, scale: 0.92 }}
-                      transition={{ duration: 0.28 }}
+                      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                       className="relative z-10 flex flex-col justify-between h-full w-full text-left"
                     >
                       <div className="text-center mt-2">
@@ -449,6 +450,8 @@ export const DunesdayShowcaseModal: React.FC<DunesdayShowcaseModalProps> = ({
                               <img
                                 src={wp.src}
                                 alt={wp.label}
+                                loading="lazy"
+                                decoding="async"
                                 referrerPolicy="no-referrer"
                                 className="w-full h-full object-cover"
                                 style={{ objectPosition: wp.objectPosition || 'center center' }}
@@ -505,7 +508,7 @@ export const DunesdayShowcaseModal: React.FC<DunesdayShowcaseModalProps> = ({
                 <button
                   type="button"
                   onClick={handleStartPreview}
-                  className="py-3 rounded-full font-condensed text-[13px] font-bold tracking-[0.12em] uppercase flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all"
+                  className="py-3 rounded-full font-condensed text-[13px] font-bold tracking-[0.12em] uppercase flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-transform"
                   style={{
                     backgroundColor: 'rgba(255,255,255,0.08)',
                     color: '#FFFFFF',

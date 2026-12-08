@@ -36,9 +36,9 @@ export const HistorySheet: React.FC<HistorySheetProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.16, ease: 'easeOut' }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/40 backdrop-blur-[1px]"
+            className="absolute inset-0 bg-black/45"
           />
 
           {/* Bottom Sheet */}
@@ -48,12 +48,12 @@ export const HistorySheet: React.FC<HistorySheetProps> = ({
             exit={{ y: '100%' }}
             transition={
               liteEffectsMode
-                ? { duration: 0.18, ease: 'easeOut' }
-                : { type: 'spring', damping: 30, stiffness: 330 }
+                ? { duration: 0.16, ease: [0.16, 1, 0.3, 1] }
+                : { type: 'spring', damping: 38, stiffness: 460, mass: 0.85 }
             }
             role="dialog"
             aria-label="Calculation history"
-            className={`relative z-10 w-full rounded-t-[26px] shadow-2xl flex flex-col max-h-[62%] min-h-[340px] ${
+            className={`relative z-10 w-full rounded-t-[26px] shadow-2xl flex flex-col max-h-[62%] min-h-[340px] will-change-transform ${
               skin.isBlueprint ? 'bg-blueprint-grid' : ''
             }`}
             style={{ backgroundColor: skin.sheetBg, color: skin.ink }}

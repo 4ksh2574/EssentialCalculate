@@ -339,7 +339,7 @@ export const ReckoningClockOverlay: React.FC<{ liteEffectsMode: boolean }> = ({
     }
 
     const loop = (ts: number) => {
-      if (ts - lastTick >= 32) {
+      if (!document.hidden && ts - lastTick >= 48) {
         lastTick = ts;
         applyAngles();
       }
@@ -534,28 +534,24 @@ export const MirageDunesOverlay: React.FC<{ liteEffectsMode?: boolean }> = ({
       <path d="M0 286 L120 264 L400 296 L400 320 L0 320 Z" fill="#250902" fillOpacity="0.62" />
     </svg>
 
-    {/* Drifting golden & Spice-blue atmospheric flecks */}
+    {/* Drifting golden & Spice-blue atmospheric flecks (compositor-only CSS) */}
     {!liteEffectsMode &&
       SPICE_MOTES.map((m, idx) => (
-        <motion.span
+        <span
           key={idx}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: [0, 0.75, 0], y: [-4, -34, -56] }}
-          transition={{
-            duration: m.dur,
-            delay: m.delay,
-            repeat: Infinity,
-            ease: 'easeOut',
-          }}
-          className="absolute rounded-full"
-          style={{
-            left: m.x,
-            top: m.y,
-            width: `${m.size}px`,
-            height: `${m.size}px`,
-            backgroundColor: m.spiceBlue ? '#38BDF8' : '#FFB86C',
-            boxShadow: m.spiceBlue ? '0 0 6px rgba(56,189,248,0.65)' : undefined,
-          }}
+          className="absolute rounded-full anim-spice-mote"
+          style={
+            {
+              left: m.x,
+              top: m.y,
+              width: `${m.size}px`,
+              height: `${m.size}px`,
+              backgroundColor: m.spiceBlue ? '#38BDF8' : '#FFB86C',
+              boxShadow: m.spiceBlue ? '0 0 6px rgba(56,189,248,0.65)' : undefined,
+              '--spice-dur': `${m.dur}s`,
+              '--spice-delay': `${m.delay}s`,
+            } as React.CSSProperties
+          }
         />
       ))}
   </div>
@@ -613,10 +609,9 @@ export const ViceMiamiOverlay: React.FC<{
         />
 
         {/* Purple Background Palm Cluster (Left) */}
-        <motion.g
-          animate={liteEffectsMode ? undefined : { rotate: [-1.2, 1.3, -1.2] }}
-          transition={{ duration: 6.2, repeat: Infinity, ease: 'easeInOut' }}
-          style={{ transformOrigin: '36px 340px' }}
+        <g
+          className={liteEffectsMode ? undefined : 'anim-palm-sway'}
+          style={{ transformOrigin: '36px 340px', '--palm-dur': '6.2s' } as React.CSSProperties}
           opacity="0.56"
         >
           <path d="M24 340Q36 250 56 176" stroke={moodColors.palmBack} strokeWidth="6" strokeLinecap="round" fill="none" />
@@ -624,13 +619,12 @@ export const ViceMiamiOverlay: React.FC<{
             d="M56 176C38 156 14 156 2 168C20 167 36 172 52 180C32 180 12 188 0 202C20 194 36 190 54 184C38 196 28 212 24 228C36 212 46 198 56 184C68 196 76 210 80 226C76 206 68 190 58 180C76 182 94 190 108 202C92 184 74 176 58 176C74 162 94 156 112 162C90 152 70 158 56 176Z"
             fill={moodColors.palmBack}
           />
-        </motion.g>
+        </g>
 
         {/* Pink Foreground Leaning Royal Palm (Left) */}
-        <motion.g
-          animate={liteEffectsMode ? undefined : { rotate: [1.1, -1.4, 1.1] }}
-          transition={{ duration: 5.4, repeat: Infinity, ease: 'easeInOut' }}
-          style={{ transformOrigin: '10px 340px' }}
+        <g
+          className={liteEffectsMode ? undefined : 'anim-palm-sway'}
+          style={{ transformOrigin: '10px 340px', '--palm-dur': '5.4s', animationDirection: 'reverse' } as React.CSSProperties}
           opacity="0.62"
         >
           <path d="M8 340Q20 272 34 218" stroke={moodColors.palmFront} strokeWidth="4.5" strokeLinecap="round" fill="none" />
@@ -638,13 +632,12 @@ export const ViceMiamiOverlay: React.FC<{
             d="M34 218C18 202 2 204 -8 216C8 214 20 216 32 222C14 226 0 236 -6 250C10 238 22 232 34 226C24 238 18 252 16 266C26 250 32 238 36 226C48 236 56 248 60 260C56 244 48 232 38 222C54 222 70 228 82 240C68 222 52 216 38 216C52 204 68 200 84 206C64 198 46 204 34 218Z"
             fill={moodColors.palmFront}
           />
-        </motion.g>
+        </g>
 
         {/* Purple Background Palm Cluster (Right) */}
-        <motion.g
-          animate={liteEffectsMode ? undefined : { rotate: [1.3, -1.1, 1.3] }}
-          transition={{ duration: 6.8, repeat: Infinity, ease: 'easeInOut' }}
-          style={{ transformOrigin: '368px 340px' }}
+        <g
+          className={liteEffectsMode ? undefined : 'anim-palm-sway'}
+          style={{ transformOrigin: '368px 340px', '--palm-dur': '6.8s', animationDirection: 'reverse' } as React.CSSProperties}
           opacity="0.56"
         >
           <path d="M376 340Q362 244 340 166" stroke={moodColors.palmBack} strokeWidth="6" strokeLinecap="round" fill="none" />
@@ -652,13 +645,12 @@ export const ViceMiamiOverlay: React.FC<{
             d="M340 166C358 146 384 146 398 160C378 158 360 162 344 172C364 172 386 182 400 198C380 188 362 182 342 176C358 190 368 206 372 224C360 206 350 192 340 176C328 190 320 204 316 220C320 200 328 182 338 172C320 174 302 182 288 196C304 176 322 168 338 168C322 152 302 148 282 154C306 144 326 150 340 166Z"
             fill={moodColors.palmBack}
           />
-        </motion.g>
+        </g>
 
         {/* Pink Foreground Miami Palm (Right) */}
-        <motion.g
-          animate={liteEffectsMode ? undefined : { rotate: [-1.4, 1.1, -1.4] }}
-          transition={{ duration: 5.1, repeat: Infinity, ease: 'easeInOut' }}
-          style={{ transformOrigin: '390px 340px' }}
+        <g
+          className={liteEffectsMode ? undefined : 'anim-palm-sway'}
+          style={{ transformOrigin: '390px 340px', '--palm-dur': '5.1s' } as React.CSSProperties}
           opacity="0.62"
         >
           <path d="M392 340Q382 276 364 226" stroke={moodColors.palmFront} strokeWidth="4.5" strokeLinecap="round" fill="none" />
@@ -666,7 +658,7 @@ export const ViceMiamiOverlay: React.FC<{
             d="M364 226C380 210 396 212 406 222C390 220 378 224 366 230C384 234 398 242 404 256C388 246 376 240 364 234C374 246 380 258 382 272C372 256 366 244 362 234C350 242 342 254 338 266C342 250 350 238 360 230C344 230 328 236 316 246C330 230 346 224 360 224C346 212 330 208 314 214C334 206 352 212 364 226Z"
             fill={moodColors.palmFront}
           />
-        </motion.g>
+        </g>
       </svg>
     </div>
   );
@@ -682,7 +674,7 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
         initial={{ opacity: 0 }}
         animate={{ opacity: [0, 1, 1, 0] }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.95, times: [0, 0.22, 0.72, 1], ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.68, times: [0, 0.2, 0.72, 1], ease: [0.16, 1, 0.3, 1] }}
         className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-40 overflow-hidden"
         style={{
           background:
@@ -692,9 +684,9 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
       >
         <ViceMiamiOverlay liteEffectsMode={false} />
         <motion.div
-          initial={{ y: 18, scale: 0.86, opacity: 0 }}
+          initial={{ y: 14, scale: 0.9, opacity: 0 }}
           animate={{ y: 0, scale: 1, opacity: 1 }}
-          transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
           className="relative z-10 flex flex-col items-center gap-2.5"
         >
           <ViceLogoArt className="w-28 h-16 drop-shadow-[0_0_24px_rgba(255,70,162,0.55)]" />
@@ -712,7 +704,7 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
         initial={{ opacity: 0 }}
         animate={{ opacity: [0, 1, 1, 0] }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.95, times: [0, 0.22, 0.72, 1], ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.68, times: [0, 0.2, 0.72, 1], ease: [0.16, 1, 0.3, 1] }}
         className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-40 overflow-hidden"
         style={{
           background:
@@ -721,15 +713,15 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
         data-testid="launch-splash-reckoning"
       >
         <motion.div
-          initial={{ rotate: -140, scale: 0.75, opacity: 0 }}
-          animate={{ rotate: 0, scale: 1.05, opacity: [0, 0.9, 0.4] }}
-          transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
+          initial={{ rotate: -100, scale: 0.82, opacity: 0 }}
+          animate={{ rotate: 0, scale: 1.04, opacity: [0, 0.9, 0.4] }}
+          transition={{ duration: 0.58, ease: [0.16, 1, 0.3, 1] }}
           className="absolute w-64 h-64 rounded-full border border-[#3CE87A]/35"
         />
         <motion.div
-          initial={{ scale: 0.82, opacity: 0 }}
-          animate={{ scale: [0.82, 1.04, 1], opacity: [0, 1, 1] }}
-          transition={{ duration: 0.7 }}
+          initial={{ scale: 0.86, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ duration: 0.44, ease: [0.16, 1, 0.3, 1] }}
           className="flex flex-col items-center gap-3"
         >
           <ReckoningMaskArt className="w-24 h-28 drop-shadow-[0_0_24px_rgba(60,232,122,0.45)]" />
@@ -747,7 +739,7 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
         initial={{ opacity: 0 }}
         animate={{ opacity: [0, 1, 1, 0] }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.95, times: [0, 0.22, 0.72, 1], ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.68, times: [0, 0.2, 0.72, 1], ease: [0.16, 1, 0.3, 1] }}
         className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-40 overflow-hidden"
         style={{
           background:
@@ -756,9 +748,9 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
         data-testid="launch-splash-mirage"
       >
         <motion.div
-          initial={{ y: 28, opacity: 0, scale: 0.88 }}
+          initial={{ y: 20, opacity: 0, scale: 0.9 }}
           animate={{ y: 0, opacity: 1, scale: 1 }}
-          transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.44, ease: [0.16, 1, 0.3, 1] }}
           className="flex flex-col items-center gap-3"
         >
           <MirageSandwormArt className="w-24 h-28 drop-shadow-[0_0_22px_rgba(255,146,46,0.45)]" />
@@ -776,15 +768,15 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
         initial={{ opacity: 0 }}
         animate={{ opacity: [0, 1, 1, 0] }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.9, times: [0, 0.24, 0.74, 1], ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.65, times: [0, 0.22, 0.72, 1], ease: [0.16, 1, 0.3, 1] }}
         className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 z-40 bg-blueprint-grid"
         style={{ backgroundColor: skin.canvasBg }}
         data-testid="launch-splash-blueprint"
       >
         <motion.div
-          initial={{ scale: 0.72, rotate: -8 }}
+          initial={{ scale: 0.8, rotate: -6 }}
           animate={{ scale: 1, rotate: 0 }}
-          transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
           className="relative w-24 h-24 rounded-2xl border-2 border-dashed border-white/60 flex items-center justify-center"
         >
           <span className="font-condensed text-[44px] font-bold text-white leading-none">7</span>
@@ -799,10 +791,10 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.88 }}
-      animate={{ opacity: [0, 1, 1, 0], scale: [0.88, 1.03, 1, 1.08] }}
-      exit={{ opacity: 0, scale: 1.08 }}
-      transition={{ duration: 0.9, times: [0, 0.26, 0.72, 1], ease: [0.16, 1, 0.3, 1] }}
+      initial={{ opacity: 0, scale: 0.92 }}
+      animate={{ opacity: [0, 1, 1, 0], scale: [0.92, 1.01, 1, 1.05] }}
+      exit={{ opacity: 0, scale: 1.05 }}
+      transition={{ duration: 0.65, times: [0, 0.22, 0.72, 1], ease: [0.16, 1, 0.3, 1] }}
       className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 z-40"
       style={{
         background: skin.isDark
