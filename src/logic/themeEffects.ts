@@ -169,3 +169,72 @@ export function buildWebAppManifest({
     ],
   };
 }
+
+export interface DisplayTiltInput {
+  normX: number;
+  normY: number;
+  isTilting: boolean;
+  liteEffectsMode: boolean;
+  baseShadowDx: number;
+  baseShadowDy: number;
+}
+
+export interface DisplayTiltOutput {
+  rotateXDeg: number;
+  rotateYDeg: number;
+  scale: number;
+  shadowDx: number;
+  shadowDy: number;
+  blueprintDx: number;
+  blueprintDy: number;
+  transform: string;
+}
+
+function clampUnit(v: number): number {
+  if (!Number.isFinite(v)) return 0;
+  return Math.max(-1, Math.min(1, v));
+}
+
+export function computeDisplayTiltEffect({
+  normX,
+  normY,
+  isTilting,
+  liteEffectsMode,
+  baseShadowDx,
+  baseShadowDy,
+}: DisplayTiltInput): DisplayTiltOutput {
+  if (liteEffectsMode) {
+    return {
+      rotateXDeg: 0,
+      rotateYDeg: 0,
+      scale: 1,
+      shadowDx: baseShadowDx,
+      shadowDy: baseShadowDy,
+      blueprintDx: 2.6,
+      blueprintDy: 3.2,
+      transform: 'none',
+    };
+  }
+
+  const nx = clampUnit(normX);
+  const ny = clampUnit(normY);
+  const rotateXDeg = Number((-ny * 7.5).toFixed(2));
+  const rotateYDeg = Number((nx * 8.5).toFixed(2));
+  const scale = isTilting ? 1.015 : 1;
+  const shadowDx = Number((baseShadowDx - nx * 2.2).toFixed(2));
+  const shadowDy = Number((baseShadowDy - ny * 2.0).toFixed(2));
+  const blueprintDx = Number((2.4 - nx * 1.4).toFixed(2));
+  const blueprintDy = Number((3.0 - ny * 1.4).toFixed(2));
+
+  return {
+    rotateXDeg,
+    rotateYDeg,
+    scale,
+    shadowDx,
+    shadowDy,
+    blueprintDx,
+    blueprintDy,
+    transform: `perspective(900px) rotateX(${rotateXDeg}deg) rotateY(${rotateYDeg}deg) scale(${scale})`,
+  };
+}
+

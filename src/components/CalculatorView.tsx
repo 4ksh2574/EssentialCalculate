@@ -1490,6 +1490,7 @@ const TiltDisplayStage: React.FC<TiltDisplayStageProps> = ({
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const startPtRef = useRef<{ x: number; y: number } | null>(null);
+  const pointerDownRef = useRef(false);
   const [tilt, setTilt] = useState<{ x: number; y: number; active: boolean }>({
     x: 0,
     y: 0,
@@ -1510,14 +1511,15 @@ const TiltDisplayStage: React.FC<TiltDisplayStageProps> = ({
     const nx = Math.max(-1, Math.min(1, ((clientX - rect.left) / rect.width - 0.5) * 2));
     const ny = Math.max(-1, Math.min(1, ((clientY - rect.top) / rect.height - 0.5) * 2));
     setTilt({
-      x: Number((-ny * 14).toFixed(2)),
-      y: Number((nx * 16).toFixed(2)),
+      x: Number(nx.toFixed(3)),
+      y: Number(ny.toFixed(3)),
       active: true,
     });
   };
 
   const resetTilt = () => {
     startPtRef.current = null;
+    pointerDownRef.current = false;
     onHoldCancel?.();
     setTilt({ x: 0, y: 0, active: false });
   };
@@ -1527,6 +1529,7 @@ const TiltDisplayStage: React.FC<TiltDisplayStageProps> = ({
       ref={stageRef}
       onPointerDown={(e) => {
         startPtRef.current = { x: e.clientX, y: e.clientY };
+        pointerDownRef.current = true;
         onHoldStart?.();
         if (!liteEffectsMode) {
           computeTilt(e.clientX, e.clientY);
@@ -1542,14 +1545,16 @@ const TiltDisplayStage: React.FC<TiltDisplayStageProps> = ({
             onHoldCancel?.();
           }
         }
-        if (!liteEffectsMode && (e.buttons > 0 || e.pointerType === 'mouse')) {
+        if (!liteEffectsMode && (pointerDownRef.current || e.buttons > 0 || e.pointerType === 'mouse')) {
           computeTilt(e.clientX, e.clientY);
         }
       }}
       onPointerUp={resetTilt}
       onPointerCancel={resetTilt}
       onPointerLeave={resetTilt}
-      className="w-full flex flex-col items-center justify-center touch-pan-y"
+      className={`w-full flex flex-col items-center justify-center ${
+        liteEffectsMode ? 'touch-pan-y' : 'touch-none'
+      }`}
       data-testid="tilt-display-stage"
       data-tilt-active={tilt.active && !liteEffectsMode ? 'true' : 'false'}
     >

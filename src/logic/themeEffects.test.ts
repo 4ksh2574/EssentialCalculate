@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { ALL_SKINS } from '../data/skins';
 import {
   buildWebAppManifest,
+  computeDisplayTiltEffect,
   generateAppIconSvg,
   getClockAngles,
   getMaterialSoundProfile,
@@ -105,4 +106,45 @@ test('version auto-bump advances patch by 1 and computes monotonic Android versi
   assert.equal(toAndroidVersionCode('1.0.1'), 10001);
   assert.equal(toAndroidVersionCode('1.0.2'), 10002);
   assert.ok(toAndroidVersionCode('1.0.2') > toAndroidVersionCode('1.0.1'));
+});
+
+test('computeDisplayTiltEffect produces gentle clamped 3D angles and anchored shadow parallax', () => {
+  const rightDown = computeDisplayTiltEffect({
+    normX: 1,
+    normY: 1,
+    isTilting: true,
+    liteEffectsMode: false,
+    baseShadowDx: 3.6,
+    baseShadowDy: 4.4,
+  });
+  assert.equal(rightDown.rotateXDeg, -7.5);
+  assert.equal(rightDown.rotateYDeg, 8.5);
+  assert.equal(rightDown.scale, 1.015);
+  assert.ok(rightDown.shadowDx >= 1.0 && rightDown.shadowDx <= 6.0);
+  assert.ok(rightDown.shadowDy >= 2.0 && rightDown.shadowDy <= 7.0);
+
+  // Even extreme out-of-range inputs are clamped safely to [-1, 1]
+  const clamped = computeDisplayTiltEffect({
+    normX: 25,
+    normY: -25,
+    isTilting: true,
+    liteEffectsMode: false,
+    baseShadowDx: 3.6,
+    baseShadowDy: 4.4,
+  });
+  assert.equal(clamped.rotateXDeg, 7.5);
+  assert.equal(clamped.rotateYDeg, 8.5);
+
+  const lite = computeDisplayTiltEffect({
+    normX: 0.8,
+    normY: -0.6,
+    isTilting: true,
+    liteEffectsMode: true,
+    baseShadowDx: 3.6,
+    baseShadowDy: 4.4,
+  });
+  assert.equal(lite.rotateXDeg, 0);
+  assert.equal(lite.rotateYDeg, 0);
+  assert.equal(lite.transform, 'none');
+  assert.equal(lite.shadowDx, 3.6);
 });

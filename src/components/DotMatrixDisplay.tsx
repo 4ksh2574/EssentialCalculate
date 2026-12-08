@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { SkinTheme } from '../types/calculator';
+import { computeDisplayTiltEffect } from '../logic/themeEffects';
 
 interface DotMatrixDisplayProps {
   value: string;
@@ -208,21 +209,31 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
   const patStep = isHeadline ? 3.4 : legacyFont ? 4.0 : 3.7;
   const patRadius = isHeadline ? 0.76 : legacyFont ? 0.92 : 0.86;
 
-  // Dynamic 3D shadow parallax responsive to interactive pointer tilt
-  const baseShadowDx = isMuted ? 3.0 : isHeadline ? 4.4 : legacyFont ? 4.6 : 4.5;
-  const baseShadowDy = isMuted ? 3.8 : isHeadline ? 5.2 : legacyFont ? 5.6 : 5.4;
-  const parallaxDx = liteEffectsMode ? 0 : -tiltX * 5.2;
-  const parallaxDy = liteEffectsMode ? 0 : -tiltY * 4.8;
-  const shadowDx = baseShadowDx + parallaxDx;
-  const shadowDy = baseShadowDy + parallaxDy;
+  // Subtle, refined 3D extruded shadow + interactive tilt parallax
+  const baseShadowDx = isMuted ? 2.4 : isHeadline ? 3.8 : 3.6;
+  const baseShadowDy = isMuted ? 3.0 : isHeadline ? 4.6 : 4.4;
+  const {
+    shadowDx,
+    shadowDy,
+    blueprintDx,
+    blueprintDy,
+    transform: tiltTransform,
+  } = computeDisplayTiltEffect({
+    normX: tiltX,
+    normY: tiltY,
+    isTilting,
+    liteEffectsMode,
+    baseShadowDx,
+    baseShadowDy,
+  });
 
-  // Rich crisp block shadow color matching the video's Pop-Art extruded outline look
+  // Rich crisp block shadow color matching the Pop-Art extruded outline look
   const extrudedShadowColor = isMuted
     ? skin.shadowDot
     : skin.isDark
-      ? 'rgba(0, 0, 0, 0.74)'
+      ? 'rgba(0, 0, 0, 0.72)'
       : skin.ink;
-  const extrudedShadowOpacity = isMuted ? 0.65 : skin.isDark ? 0.92 : 0.88;
+  const extrudedShadowOpacity = isMuted ? 0.62 : skin.isDark ? 0.9 : 0.86;
 
   // Trigger clean CSS answer impact on '=' and fresh pop on replace
   const showEvalImpact = !liteEffectsMode && isEvaluated && evaluateTick > 0 && !isMuted;
@@ -237,16 +248,11 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
         ? 'anim-digit-pop'
         : '';
 
-  // Interactive 3D CSS perspective transform applied to container
-  const tiltTransform = liteEffectsMode
-    ? 'none'
-    : `perspective(640px) rotateX(${(-tiltY * 14).toFixed(2)}deg) rotateY(${(tiltX * 16).toFixed(2)}deg) scale(${isTilting ? 1.025 : 1})`;
-
   const tiltTransition = liteEffectsMode
     ? 'none'
     : isTilting
-      ? 'transform 55ms linear'
-      : 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)';
+      ? 'transform 75ms ease-out'
+      : 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)';
 
   // Headline SVG mode (e.g. "NOW THAT'S A STORY", "SOURCE CONFIRMED", "THAT'S TOO LONG", "EXTRA! EXTRA!")
   if (isHeadline) {
@@ -267,6 +273,7 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
           transformStyle: 'preserve-3d',
         }}
         data-testid="detective-headline-display"
+        data-tilt-active={!liteEffectsMode && isTilting ? 'true' : 'false'}
       >
         <svg
           width={maxWidth}
@@ -501,8 +508,8 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
                   {/* Blueprint Wireframe Shadow */}
                   {skin.isBlueprint && !liteEffectsMode && (
                     <text
-                      x={2.6 - tiltX * 2.5}
-                      y={baselineY + 3.2 - tiltY * 2.5}
+                      x={blueprintDx}
+                      y={baselineY + blueprintDy}
                       textAnchor="middle"
                       fontFamily={fontFamily}
                       fontWeight={700}
