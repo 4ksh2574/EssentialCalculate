@@ -175,6 +175,25 @@ input[type="range"].pop-slider::-moz-range-thumb {
   animation: exprTypePulse 130ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes headlineStampPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.76) translateY(8px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.04) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.anim-headline-pop {
+  animation: headlineStampPop 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

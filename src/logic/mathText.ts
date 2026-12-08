@@ -54,6 +54,7 @@ export interface TextEvalResult {
   newlyDefinedVariables: Record<string, number>;
   solverTokens: string[] | null;
   reverseVarMap?: Record<string, string>;
+  numericValue?: number | null;
   error: string | null;
 }
 
@@ -142,7 +143,8 @@ type RawTok =
   | { type: 'postfix'; value: '%' | '!' };
 
 function factorial(n: number): number {
-  if (!Number.isInteger(n) || n < 0 || n > 170) return NaN;
+  if (!Number.isInteger(n) || n < 0) return NaN;
+  if (n > 170) return Infinity;
   if (n === 0 || n === 1) return 1;
   let res = 1;
   for (let i = 2; i <= n; i++) res *= i;
@@ -979,8 +981,10 @@ export function evaluateTextExpression(
 
   // Try direct AST evaluation first (handles Σ, Π, ∫, d/dx, defined variables, pure arithmetic)
   const directAst = parseExpressionAst(finalStep);
+  let directNumericVal: number | null = null;
   if (directAst) {
     const val = evalExprAst(directAst, env, angleUnit);
+    directNumericVal = val;
     if (Number.isFinite(val)) {
       const displayText = formatNumericResult(val);
       const bridge = textToSolverTokensWithMap(finalStep, env);
@@ -993,6 +997,7 @@ export function evaluateTextExpression(
         definedVariables: env,
         newlyDefinedVariables,
         solverTokens: bridge?.tokens ?? null,
+        numericValue: val,
         error: null,
       };
     }
@@ -1069,6 +1074,7 @@ export function evaluateTextExpression(
     definedVariables: env,
     newlyDefinedVariables,
     solverTokens,
+    numericValue: directNumericVal,
     error: helpfulError,
   };
 }

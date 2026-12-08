@@ -56,6 +56,7 @@ const FUNC_TOKENS = new Set([
   'LN(',
   'LOG(',
   '√(',
+  '³√(',
   '10^(',
   'e^(',
 ]);
@@ -121,7 +122,8 @@ export function formatNumericResult(val: number): string {
 }
 
 function factorial(n: number): number {
-  if (!Number.isInteger(n) || n < 0 || n > 170) return NaN;
+  if (!Number.isInteger(n) || n < 0) return NaN;
+  if (n > 170) return Infinity;
   if (n === 0 || n === 1) return 1;
   let res = 1;
   for (let i = 2; i <= n; i++) res *= i;
@@ -299,6 +301,8 @@ export function evaluateTokens(rawTokens: string[], angleUnit: AngleUnit = 'DEG'
         return arg <= 0 ? NaN : Math.log10(arg);
       case '√':
         return arg < 0 ? NaN : Math.sqrt(arg);
+      case '³√':
+        return Math.cbrt(arg);
       case '10^':
         return Math.pow(10, arg);
       case 'e^':
@@ -893,6 +897,15 @@ export function inputScientific(state: CalcState, key: string): CalcState {
     base = INITIAL_CALC_STATE;
   }
 
+  if (key === 'x^2') {
+    const baseState = state.justEvaluated && state.evaluatedResult
+      ? { ...INITIAL_CALC_STATE, tokens: [state.evaluatedResult, '^'], currentInput: '2' }
+      : (() => {
+          const opState = inputOperator(base, '^');
+          return { ...opState, currentInput: '2' };
+        })();
+    return baseState;
+  }
   if (key === 'x^y') {
     return inputOperator(base, '^');
   }

@@ -1,11 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Check,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
+  Contrast,
   Divide,
   Download,
   Eye,
+  FileSearch,
   Lightbulb,
   Maximize,
   PlayCircle,
@@ -16,8 +20,10 @@ import {
   Volume2,
   Zap,
 } from 'lucide-react';
+import { APP_ICON_BY_ID, APP_ICON_REGISTRY } from '../data/appIconsRegistry';
 import { CORE_SKINS } from '../data/skins';
 import {
+  AppIconId,
   SettingsState,
   SkinId,
   SkinTheme,
@@ -29,8 +35,10 @@ interface SettingsSheetProps {
   open: boolean;
   onClose: () => void;
   skin: SkinTheme;
+  dynaprintSkin: SkinTheme;
   settings: SettingsState;
   onSelectSkin: (skinId: SkinId) => void;
+  onSelectAppIcon: (iconId: AppIconId) => void;
   onOpenStore: () => void;
   onUpdateSettings: (patch: Partial<SettingsState>) => void;
   onVolumePreview: (volume: number, profileOverride?: SoundProfile) => void;
@@ -40,6 +48,9 @@ interface SettingsSheetProps {
   hasAvailableUpdate: boolean;
   onCheckUpdates: () => void;
   onOpenUpdateModal: () => void;
+  newsprintUnlocked: boolean;
+  crackedLeadsCount: number;
+  onOpenDetectiveCase: () => void;
 }
 
 const SOUND_PROFILES_LIST: SoundProfile[] = [
@@ -49,19 +60,16 @@ const SOUND_PROFILES_LIST: SoundProfile[] = [
   'vice6',
   'reckoning',
   'mirage',
-  'chrome',
-  'glass',
-  'wood',
-  'neon',
-  'mechanical',
 ];
 
 export const SettingsSheet: React.FC<SettingsSheetProps> = ({
   open,
   onClose,
   skin,
+  dynaprintSkin,
   settings,
   onSelectSkin,
+  onSelectAppIcon,
   onOpenStore,
   onUpdateSettings,
   onVolumePreview,
@@ -71,7 +79,13 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
   hasAvailableUpdate,
   onCheckUpdates,
   onOpenUpdateModal,
+  newsprintUnlocked,
+  crackedLeadsCount,
+  onOpenDetectiveCase,
 }) => {
+  const [showAllIcons, setShowAllIcons] = useState(false);
+  const activeIcon = APP_ICON_BY_ID[settings.appIcon] ?? APP_ICON_BY_ID.operators;
+  const visibleIcons = showAllIcons ? APP_ICON_REGISTRY : APP_ICON_REGISTRY.slice(0, 8);
   return (
     <AnimatePresence>
       {open && (
@@ -123,27 +137,41 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                 SKINS
               </h2>
 
-              {/* 4 Core Skins Grid */}
-              <div className="grid grid-cols-4 gap-2 mb-4">
-                {CORE_SKINS.map((s) => {
-                  const active = settings.skin === s.id;
+              {/* 5 Core Skins Grid (SYSTEM + 4 Originals) */}
+              <div className="grid grid-cols-5 gap-1.5 mb-4">
+                {CORE_SKINS.map((rawCore) => {
+                  const s = rawCore.id === 'dynaprint' ? dynaprintSkin : rawCore;
+                  const isLockedNewsprint = s.id === 'newsprint' && !newsprintUnlocked;
+                  const active = !isLockedNewsprint && settings.skin === s.id;
                   return (
                     <button
                       key={s.id}
                       type="button"
-                      onClick={() => onSelectSkin(s.id)}
-                      aria-label={`Select ${s.name} skin`}
+                      onClick={() => (isLockedNewsprint ? onOpenDetectiveCase() : onSelectSkin(s.id))}
+                      aria-label={
+                        isLockedNewsprint
+                          ? "Open The Editor's Case File to unlock Aksh's Favourite Theme"
+                          : `Select ${s.name} skin`
+                      }
                       aria-pressed={active}
                       className="flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform"
+                      data-testid={isLockedNewsprint ? 'skin-swatch-newsprint-locked' : `skin-swatch-${s.id}`}
                     >
-                      <div className="relative flex items-center justify-center w-[64px] h-[64px]">
+                      <div className="relative flex items-center justify-center w-[54px] h-[54px]">
                         {/* Octagonal chamfered skin swatch */}
                         <svg viewBox="0 0 72 72" className="w-full h-full overflow-visible">
                           <polygon
                             points="22,3 50,3 69,22 69,50 50,69 22,69 3,50 3,22"
-                            fill={s.badgeOctagonBg}
-                            stroke={active ? skin.accent : 'rgba(128,128,128,0.22)'}
-                            strokeWidth={active ? 2.8 : 1.2}
+                            fill={isLockedNewsprint ? skin.accentSoft : s.badgeOctagonBg}
+                            stroke={
+                              isLockedNewsprint
+                                ? skin.accent
+                                : active
+                                  ? skin.accent
+                                  : 'rgba(128,128,128,0.22)'
+                            }
+                            strokeWidth={isLockedNewsprint ? 1.8 : active ? 2.8 : 1.2}
+                            strokeDasharray={isLockedNewsprint ? '6 4' : undefined}
                           />
                           {s.isBlueprint && (
                             <polygon
@@ -156,17 +184,24 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                         </svg>
                         <div className="absolute inset-0 flex items-center justify-center">
                           <span
-                            className="font-bold text-[24px] leading-none tracking-tight"
+                            className="font-bold text-[20px] leading-none tracking-tight"
                             style={{
-                              color: s.isBlueprint ? 'transparent' : s.badgeOctagonNum,
-                              WebkitTextStroke: s.isBlueprint ? '1.5px #FFFFFF' : undefined,
+                              color: isLockedNewsprint
+                                ? skin.ink
+                                : s.isBlueprint
+                                  ? 'transparent'
+                                  : s.badgeOctagonNum,
+                              WebkitTextStroke:
+                                !isLockedNewsprint && s.isBlueprint ? '1.5px #FFFFFF' : undefined,
                             }}
                           >
-                            7
+                            {isLockedNewsprint ? '?' : '7'}
                           </span>
                           <span
-                            className="w-2 h-2 rounded-full -mt-3 ml-0.5"
-                            style={{ backgroundColor: s.badgeOctagonDot }}
+                            className="w-1.5 h-1.5 rounded-full -mt-2.5 ml-0.5"
+                            style={{
+                              backgroundColor: isLockedNewsprint ? skin.accent : s.badgeOctagonDot,
+                            }}
                           />
                         </div>
 
@@ -181,19 +216,19 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                                   ? { duration: 0.1 }
                                   : { type: 'spring', stiffness: 520, damping: 24 }
                               }
-                              className="absolute bottom-0 right-0 w-5 h-5 rounded-full flex items-center justify-center shadow-md"
+                              className="absolute bottom-0 right-0 w-4.5 h-4.5 rounded-full flex items-center justify-center shadow-md"
                               style={{ backgroundColor: skin.accent, color: skin.accentText }}
                             >
-                              <Check className="w-3 h-3" strokeWidth={3} />
+                              <Check className="w-2.5 h-2.5" strokeWidth={3} />
                             </motion.span>
                           )}
                         </AnimatePresence>
                       </div>
                       <span
-                        className="font-condensed text-[11px] font-bold tracking-wider uppercase"
-                        style={{ color: active ? skin.ink : skin.inkMuted }}
+                        className="font-condensed text-[10px] font-bold tracking-wider uppercase"
+                        style={{ color: isLockedNewsprint ? skin.accent : active ? skin.ink : skin.inkMuted }}
                       >
-                        {s.name}
+                        {isLockedNewsprint ? '???' : s.name}
                       </span>
                     </button>
                   );
@@ -229,7 +264,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                       </span>
                     </div>
                     <div className="text-[11px] font-medium" style={{ color: skin.inkMuted }}>
-                      Core, Limited Editions, Vice VI & Materials
+                      Core, System Wallpaper, Vice VI & Editions
                     </div>
                   </div>
                 </div>
@@ -237,12 +272,108 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                 <ChevronRight className="w-4 h-4 shrink-0" style={{ color: skin.inkMuted }} />
               </button>
 
+              {/* DEDICATED APP ICON / LAUNCHER LOGO SECTION */}
+              <SectionLabel label="APP ICON" color={skin.inkMuted} />
+              <div
+                className="rounded-2xl p-4 mb-5"
+                style={{ backgroundColor: skin.cardBg }}
+                data-testid="settings-logo-picker"
+              >
+                <div className="flex items-center justify-between gap-3 pb-3.5 mb-3.5" style={{ borderBottom: `1px solid ${skin.divider}` }}>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <img
+                      src={`./icons/${activeIcon.id}.svg`}
+                      alt={activeIcon.label}
+                      className="w-12 h-12 rounded-[14px] shadow-md shrink-0 object-cover"
+                      data-testid="settings-active-icon-preview"
+                    />
+                    <div className="min-w-0">
+                      <div className="font-condensed text-[15px] font-bold tracking-wide uppercase leading-tight truncate">
+                        {activeIcon.label}
+                      </div>
+                      <div className="text-[11px] truncate" style={{ color: skin.inkMuted }}>
+                        Shown on your home screen & launcher
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowAllIcons((v) => !v)}
+                    className="min-h-[36px] px-2.5 py-1.5 rounded-xl font-condensed text-[11px] font-bold tracking-wider uppercase flex items-center gap-1 cursor-pointer shrink-0 active:scale-95 transition-transform"
+                    style={{
+                      backgroundColor: skin.accentSoft,
+                      color: skin.accent,
+                    }}
+                    data-testid="toggle-more-icons-btn"
+                  >
+                    <span>{showAllIcons ? 'LESS' : `ALL ${APP_ICON_REGISTRY.length}`}</span>
+                    {showAllIcons ? (
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-4 gap-2">
+                  {visibleIcons.map((entry) => {
+                    const active = settings.appIcon === entry.id;
+                    return (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        onClick={() => onSelectAppIcon(entry.id)}
+                        aria-label={`Select ${entry.label} app icon`}
+                        aria-pressed={active}
+                        className="relative flex flex-col items-center gap-1.5 py-2 px-1 rounded-2xl cursor-pointer active:scale-95 transition-all min-h-[76px]"
+                        style={{
+                          backgroundColor: active ? skin.accentSoft : 'transparent',
+                          border: `1.5px solid ${active ? skin.accent : 'transparent'}`,
+                        }}
+                        data-testid={`logo-option-${entry.id}`}
+                      >
+                        <div className="relative w-11 h-11">
+                          <img
+                            src={`./icons/${entry.id}.svg`}
+                            alt={entry.label}
+                            className="w-full h-full rounded-[13px] shadow-sm object-cover"
+                          />
+                          {active && (
+                            <span
+                              className="absolute -bottom-1 -right-1 w-4.5 h-4.5 rounded-full flex items-center justify-center shadow-md"
+                              style={{ backgroundColor: skin.accent, color: skin.accentText }}
+                            >
+                              <Check className="w-2.5 h-2.5" strokeWidth={3} />
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className="font-condensed text-[9.5px] font-bold tracking-wider uppercase leading-none text-center truncate w-full"
+                          style={{ color: active ? skin.ink : skin.inkMuted }}
+                        >
+                          {entry.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* LOOK SECTION */}
               <SectionLabel label="LOOK" color={skin.inkMuted} />
               <div
                 className="rounded-2xl p-4 mb-5 flex flex-col gap-3.5"
                 style={{ backgroundColor: skin.cardBg }}
               >
+                <ToggleRow
+                  icon={<Contrast className="w-4 h-4" />}
+                  title="SYNC OS DARK MODE"
+                  subtitle="Match Material 3 palette to system theme"
+                  checked={settings.syncSystemColorMode}
+                  onChange={(v) => onUpdateSettings({ syncSystemColorMode: v })}
+                  skin={skin}
+                />
                 <ToggleRow
                   icon={<Type className="w-4 h-4" />}
                   title="LEGACY FONT"
@@ -345,7 +476,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     </span>
                   </div>
 
-                  {/* Sound Profile Pills (Core + Vice VI + Dunesday + Materials) */}
+                  {/* Sound Profile Pills (Core + Vice VI + Dunesday) */}
                   <div className="flex flex-wrap gap-1.5 mt-3 pl-1">
                     {SOUND_PROFILES_LIST.map((prof) => {
                       const active = settings.soundProfile === prof;
@@ -461,6 +592,18 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                 className="rounded-2xl p-4 mb-6 flex flex-col gap-3.5"
                 style={{ backgroundColor: skin.cardBg }}
               >
+                <ActionRow
+                  icon={<FileSearch className="w-4 h-4" />}
+                  title="THE EDITOR'S CASE FILE"
+                  subtitle={
+                    newsprintUnlocked
+                      ? "Aksh's Favourite Theme unlocked (5/5)"
+                      : `Leads ${crackedLeadsCount}/5 · Unlock Aksh's Favourite Theme`
+                  }
+                  actionLabel={newsprintUnlocked ? 'VIEW' : 'OPEN'}
+                  onAction={onOpenDetectiveCase}
+                  skin={skin}
+                />
                 <ActionRow
                   icon={<Lightbulb className="w-4 h-4" />}
                   title="SHOW TIPS AGAIN"

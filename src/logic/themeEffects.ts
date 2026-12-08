@@ -1,4 +1,5 @@
 import { AppIconId, MaterialId, SkinId, SkinTheme, SoundProfile } from '../types/calculator';
+import { buildAppIconSvgMarkup } from '../data/appIconsRegistry';
 
 export interface ClockAngles {
   secondDeg: number;
@@ -41,6 +42,7 @@ const VALID_SKINS: ReadonlySet<SkinId> = new Set([
   'matcha',
   'frost',
   'velvet',
+  'dynaprint',
 ]);
 
 export function parseLaunchMode(search: string): LaunchMode {
@@ -69,103 +71,16 @@ export function getSkinSoundProfile(skinId: SkinId): SoundProfile | null {
   return null;
 }
 
-export function getMaterialSoundProfile(materialId: MaterialId): SoundProfile {
-  switch (materialId) {
-    case 'chrome':
-      return 'chrome';
-    case 'glass':
-      return 'glass';
-    case 'wood':
-      return 'wood';
-    case 'neon':
-      return 'neon';
-    case 'mechanical':
-      return 'mechanical';
-    case 'default':
-    default:
-      return 'pop';
-  }
+export function getMaterialSoundProfile(_materialId: MaterialId): SoundProfile {
+  return 'pop';
 }
 
 /**
- * Generates crisp 128x128 SVG artwork for each of the 8 EssentialCalc App Icons
- * so favicons, home screen shortcuts, and Web App Manifest icons genuinely update.
+ * Generates crisp 128x128 SVG artwork for each of the 13 EssentialCalc App Icons
+ * so favicons, home screen shortcuts, Android launcher icons, and Web App Manifest icons genuinely update.
  */
 export function generateAppIconSvg(iconId: AppIconId, size = 512): string {
-  const wrap = (inner: string) =>
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 128 128">${inner}</svg>`;
-
-  switch (iconId) {
-    case 'classic':
-      return wrap(
-        `<rect width="128" height="128" rx="28" fill="#181818"/>
-         <rect x="26" y="34" width="76" height="24" rx="6" fill="#FFB300"/>
-         <rect x="26" y="70" width="76" height="24" rx="6" fill="#FFB300"/>`,
-      );
-    case 'keypad': {
-      const dots: string[] = [];
-      for (let r = 0; r < 3; r++) {
-        for (let c = 0; c < 3; c++) {
-          const fill = r === 2 && c === 2 ? '#D93829' : '#FFB300';
-          dots.push(
-            `<rect x="${26 + c * 28}" y="${26 + r * 28}" width="20" height="20" rx="5" fill="${fill}"/>`,
-          );
-        }
-      }
-      return wrap(`<rect width="128" height="128" rx="28" fill="#181818"/>${dots.join('')}`);
-    }
-    case 'plus':
-      return wrap(
-        `<rect width="128" height="128" rx="28" fill="#FFB300"/>
-         <rect x="54" y="28" width="20" height="72" rx="6" fill="#181818"/>
-         <rect x="28" y="54" width="72" height="20" rx="6" fill="#181818"/>`,
-      );
-    case 'operators':
-      return wrap(
-        `<rect width="128" height="128" rx="28" fill="#181818"/>
-         <rect x="18" y="18" width="42" height="42" rx="10" fill="#FFB300"/>
-         <rect x="68" y="18" width="42" height="42" rx="10" fill="#FFB300"/>
-         <rect x="18" y="68" width="42" height="42" rx="10" fill="#FFB300"/>
-         <rect x="68" y="68" width="42" height="42" rx="10" fill="#D93829"/>
-         <path d="M39 29v20M29 39h20" stroke="#181818" stroke-width="6" stroke-linecap="round"/>
-         <path d="M79 39h20" stroke="#181818" stroke-width="6" stroke-linecap="round"/>
-         <path d="M31 81l16 16M47 81L31 97" stroke="#181818" stroke-width="6" stroke-linecap="round"/>
-         <path d="M79 89h20" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
-         <circle cx="89" cy="80" r="3.6" fill="#FFFFFF"/>
-         <circle cx="89" cy="98" r="3.6" fill="#FFFFFF"/>`,
-      );
-    case 'plus-minus':
-      return wrap(
-        `<rect width="128" height="128" rx="28" fill="#F5F1E8"/>
-         <rect x="3" y="3" width="122" height="122" rx="25" fill="none" stroke="#1A1917" stroke-opacity="0.14" stroke-width="4"/>
-         <path d="M64 26v32M48 42h32" stroke="#1A1917" stroke-width="11" stroke-linecap="round"/>
-         <path d="M44 88h40" stroke="#D93829" stroke-width="11" stroke-linecap="round"/>`,
-      );
-    case 'percent':
-      return wrap(
-        `<rect width="128" height="128" rx="28" fill="#181818"/>
-         <circle cx="64" cy="64" r="42" fill="none" stroke="#FFFFFF" stroke-width="7"/>
-         <circle cx="48" cy="48" r="7" fill="#FFB300"/>
-         <circle cx="80" cy="80" r="7" fill="#D93829"/>
-         <path d="M46 82L82 46" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>`,
-      );
-    case 'root':
-      return wrap(
-        `<rect width="128" height="128" rx="28" fill="#FFB300"/>
-         <path d="M26 70l14 26 20-58h42" fill="none" stroke="#181818" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`,
-      );
-    case 'ruler':
-      return wrap(
-        `<rect width="128" height="128" rx="28" fill="#181818"/>
-         <g transform="rotate(-35 64 64)">
-           <rect x="18" y="44" width="92" height="40" rx="8" fill="#FFB300"/>
-           <rect x="34" y="44" width="6" height="16" fill="#181818"/>
-           <rect x="52" y="44" width="6" height="22" fill="#181818"/>
-           <rect x="70" y="44" width="6" height="16" fill="#181818"/>
-           <rect x="88" y="44" width="6" height="22" fill="#181818"/>
-         </g>`,
-      );
-  }
+  return buildAppIconSvgMarkup(iconId, size, 'squircle');
 }
 
 export interface ManifestConfigInput {
@@ -174,6 +89,7 @@ export interface ManifestConfigInput {
   appIcon: AppIconId;
   png192Url?: string;
   png512Url?: string;
+  maskable512Url?: string;
   svgUrl: string;
 }
 
@@ -182,6 +98,7 @@ export function buildWebAppManifest({
   skin,
   png192Url,
   png512Url,
+  maskable512Url,
   svgUrl,
 }: ManifestConfigInput) {
   const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
@@ -209,7 +126,7 @@ export function buildWebAppManifest({
       purpose: 'any',
     });
     icons.push({
-      src: png512Url,
+      src: maskable512Url ?? png512Url,
       sizes: '512x512',
       type: 'image/png',
       purpose: 'maskable',

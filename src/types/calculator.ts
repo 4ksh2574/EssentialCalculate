@@ -8,9 +8,10 @@ export type SkinId =
   | 'reckoning'
   | 'matcha'
   | 'frost'
-  | 'velvet';
+  | 'velvet'
+  | 'dynaprint';
 
-export type MaterialId = 'default' | 'chrome' | 'glass' | 'wood' | 'neon' | 'mechanical';
+export type MaterialId = 'default';
 
 export type SoundProfile =
   | 'pop'
@@ -18,22 +19,24 @@ export type SoundProfile =
   | 'typewriter'
   | 'vice6'
   | 'reckoning'
-  | 'mirage'
-  | 'chrome'
-  | 'glass'
-  | 'wood'
-  | 'neon'
-  | 'mechanical';
+  | 'mirage';
 
 export type AppIconId =
+  | 'operators'
+  | 'm3-tonal'
+  | 'calc-3d'
+  | 'calc-flat'
+  | 'calc-dark'
+  | 'calc-cyan'
   | 'classic'
   | 'keypad'
   | 'plus'
-  | 'operators'
   | 'plus-minus'
   | 'percent'
   | 'root'
-  | 'ruler';
+  | 'ruler'
+  | 'duck-calc'
+  | 'puppy-calc';
 
 export type AngleUnit = 'DEG' | 'RAD';
 
@@ -83,6 +86,9 @@ export interface SettingsState {
   angleUnit: AngleUnit;
   unlockedItems: string[];
   themeWallpapers?: Partial<Record<SkinId, string>>;
+  wallpaperSeedColor?: string;
+  wallpaperColorSource?: 'device' | 'image' | 'custom';
+  syncSystemColorMode: boolean;
   autoCheckUpdates: boolean;
   githubRepo: string;
 }

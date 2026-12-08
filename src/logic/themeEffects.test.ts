@@ -45,16 +45,23 @@ test('parseLaunchMode handles quick tile, converter deep link, autostart, and sk
   assert.equal(invalidSkin.skinOverride, null);
 });
 
-test('generateAppIconSvg outputs valid SVG markup for all 8 app icons', () => {
+test('generateAppIconSvg outputs valid SVG markup for all 15 app icons including Material 3, calculator, and kawaii variants', () => {
   const ids: AppIconId[] = [
+    'operators',
+    'm3-tonal',
+    'calc-3d',
+    'calc-flat',
+    'calc-dark',
+    'calc-cyan',
     'classic',
     'keypad',
     'plus',
-    'operators',
     'plus-minus',
     'percent',
     'root',
     'ruler',
+    'duck-calc',
+    'puppy-calc',
   ];
   for (const id of ids) {
     const svg = generateAppIconSvg(id);
@@ -82,13 +89,12 @@ test('buildWebAppManifest outputs valid PWA metadata with <= 12 char short_name 
   assert.equal(manifest.icons.length, 4);
 });
 
-test('skin and material sound profile helpers resolve Vice VI, Reckoning, Mirage, and tactile materials', () => {
+test('skin and material sound profile helpers resolve Vice VI, Reckoning, Mirage, and default pop fallback', () => {
   assert.equal(getSkinSoundProfile('vice6'), 'vice6');
   assert.equal(getSkinSoundProfile('reckoning'), 'reckoning');
   assert.equal(getSkinSoundProfile('mirage'), 'mirage');
   assert.equal(getSkinSoundProfile('marigold'), null);
-  assert.equal(getMaterialSoundProfile('chrome'), 'chrome');
-  assert.equal(getMaterialSoundProfile('mechanical'), 'mechanical');
+  assert.equal(getMaterialSoundProfile('default'), 'pop');
 });
 
 test('version auto-bump advances patch by 1 and computes monotonic Android versionCode', () => {

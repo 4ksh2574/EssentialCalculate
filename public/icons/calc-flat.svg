@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128"><defs><clipPath id="sq-calc_flat"><rect width="128" height="128" rx="28"/></clipPath></defs><g clip-path="url(#sq-calc_flat)"><rect width="128" height="128" fill="#DCDCDC"/><rect x="33" y="20" width="62" height="88" rx="11" fill="#1C1C1C"/>
+      <rect x="40" y="27" width="48" height="19" rx="4" fill="#525252"/>
+      <circle cx="47" cy="59" r="6.5" fill="#DCDCDC"/>
+      <circle cx="64" cy="59" r="6.5" fill="#DCDCDC"/>
+      <circle cx="81" cy="59" r="6.5" fill="#FF9200"/>
+      <circle cx="47" cy="75.5" r="6.5" fill="#DCDCDC"/>
+      <circle cx="64" cy="75.5" r="6.5" fill="#DCDCDC"/>
+      <circle cx="81" cy="75.5" r="6.5" fill="#FF9200"/>
+      <rect x="40.5" y="85.5" width="30" height="13" rx="6.5" fill="#DCDCDC"/>
+      <circle cx="81" cy="92" r="6.5" fill="#FF9200"/></g><rect x="1.5" y="1.5" width="125" height="125" rx="27" fill="none" stroke="#9A9A9A" stroke-width="2"/></svg>

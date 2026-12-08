@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128"><defs><clipPath id="sq-calc_dark"><rect width="128" height="128" rx="28"/></clipPath><linearGradient id="cdk-tile" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#29292B"/>
+        <stop offset="100%" stop-color="#131315"/>
+      </linearGradient></defs><g clip-path="url(#sq-calc_dark)"><rect width="128" height="128" fill="url(#cdk-tile)"/><rect x="31" y="16" width="66" height="96" rx="14" fill="#D5D5D7"/>
+      <rect x="39" y="24" width="50" height="22" rx="5" fill="#434345"/>
+      <circle cx="46.5" cy="59" r="6.6" fill="#464648"/>
+      <circle cx="64" cy="59" r="6.6" fill="#464648"/>
+      <circle cx="81.5" cy="59" r="6.6" fill="#FF9500"/>
+      <circle cx="46.5" cy="76.5" r="6.6" fill="#464648"/>
+      <circle cx="64" cy="76.5" r="6.6" fill="#464648"/>
+      <circle cx="81.5" cy="76.5" r="6.6" fill="#FF9500"/>
+      <circle cx="46.5" cy="94" r="6.6" fill="#464648"/>
+      <circle cx="64" cy="94" r="6.6" fill="#464648"/>
+      <circle cx="81.5" cy="94" r="6.6" fill="#FF9500"/></g></svg>

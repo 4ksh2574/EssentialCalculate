@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128"><defs><clipPath id="sq-keypad"><rect width="128" height="128" rx="28"/></clipPath></defs><g clip-path="url(#sq-keypad)"><rect width="128" height="128" fill="#181818"/><rect x="26" y="26" width="20" height="20" rx="5" fill="#FFB300"/>
+      <rect x="54" y="26" width="20" height="20" rx="5" fill="#FFB300"/>
+      <rect x="82" y="26" width="20" height="20" rx="5" fill="#FFB300"/>
+      <rect x="26" y="54" width="20" height="20" rx="5" fill="#FFB300"/>
+      <rect x="54" y="54" width="20" height="20" rx="5" fill="#FFB300"/>
+      <rect x="82" y="54" width="20" height="20" rx="5" fill="#FFB300"/>
+      <rect x="26" y="82" width="20" height="20" rx="5" fill="#FFB300"/>
+      <rect x="54" y="82" width="20" height="20" rx="5" fill="#FFB300"/>
+      <rect x="82" y="82" width="20" height="20" rx="5" fill="#D93829"/></g></svg>

@@ -8,29 +8,53 @@
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone"],
   "orientation": "portrait",
-  "theme_color": "#F4F0E6",
+  "theme_color": "#EEF2F7",
   "background_color": "#151515",
   "icons": [
     {
-      "src": "./pwa-192x192.png",
+      "src": "./icons/operators-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./pwa-512x512.png",
+      "src": "./icons/operators-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./pwa-maskable-512x512.png",
+      "src": "./icons/operators-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "./icon.svg",
+      "src": "./icons/operators.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/m3-tonal-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/m3-tonal-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/m3-tonal-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/m3-tonal.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
@@ -44,7 +68,7 @@
       "url": "./?quick=1",
       "icons": [
         {
-          "src": "./pwa-192x192.png",
+          "src": "./icons/operators-192.png",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -57,7 +81,7 @@
       "url": "./?view=converter&autostart=1",
       "icons": [
         {
-          "src": "./pwa-192x192.png",
+          "src": "./icons/operators-192.png",
           "sizes": "192x192",
           "type": "image/png"
         }

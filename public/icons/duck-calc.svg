@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128"><defs><clipPath id="sq-duck_calc"><rect width="128" height="128" rx="28"/></clipPath></defs><g clip-path="url(#sq-duck_calc)"><rect width="128" height="128" fill="#FFFFFF"/><path d="M31 74v6a2 2 0 0 1-4 0v-6M41 75v6a2 2 0 0 1-4 0v-6" fill="#FFD278" stroke="#181615" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M23 48c0-9 7-15 14-15 6 0 11 4 12 10 3 3 6 9 5 16-2 10-10 16-21 16-11 0-17-6-17-14 0-5 3-10 7-13Z" fill="#FFFFFF" stroke="#181615" stroke-width="3.2" stroke-linejoin="round"/>
+      <path d="M24 54c-4 3-4 11 1 14 4 3 10 1 11-2-5 0-8-4-7-9 0-2-2-4-5-3Z" fill="#181615"/>
+      <circle cx="34" cy="40" r="2.6" fill="#181615"/>
+      <path d="M44 43c10-6 27-11 43-12 5-.3 7 4 3 7-9 7-20 8-28 11-3 8-2 23 1 36 2 7-2 13-8 10-8-4-14-18-13-34 0-8 1-14 2-18Z" fill="#FFD278" stroke="#181615" stroke-width="3.2" stroke-linejoin="round"/>
+      <path d="M68 47h7v-6c0-2 4-2 4 0v6h7c2 0 2 4 0 4h-7v7c0 2-4 2-4 0v-7h-7c-2 0-2-4 0-4Z" fill="#C88E56" stroke="#181615" stroke-width="2.6" stroke-linejoin="round"/>
+      <rect x="85" y="54" width="21" height="5.5" rx="2.75" transform="rotate(-8 95 57)" fill="#E8DFD1" stroke="#181615" stroke-width="2.4"/>
+      <path d="M67 70l5.5 5.5-5.5 5.5c-1.5 1.5 1 4 2.5 2.5l5.5-5.5 5.5 5.5c1.5 1.5 4-1 2.5-2.5L77.5 75.5l5.5-5.5c1.5-1.5-1-4-2.5-2.5L75 73l-5.5-5.5c-1.5-1.5-4 1-2.5 2.5Z" fill="#F8CDD3" stroke="#181615" stroke-width="2.4" stroke-linejoin="round"/>
+      <rect x="87" y="74" width="18" height="4.8" rx="2.4" transform="rotate(-32 96 76)" fill="#FF9B3E" stroke="#181615" stroke-width="2.2"/>
+      <circle cx="92" cy="68" r="2.7" fill="#FF9B3E" stroke="#181615" stroke-width="2.2"/>
+      <circle cx="101" cy="83" r="2.7" fill="#FF9B3E" stroke="#181615" stroke-width="2.2"/></g><rect x="1.5" y="1.5" width="125" height="125" rx="27" fill="none" stroke="#E2E8F0" stroke-width="2"/></svg>

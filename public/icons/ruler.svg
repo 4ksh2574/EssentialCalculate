@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128"><defs><clipPath id="sq-ruler"><rect width="128" height="128" rx="28"/></clipPath></defs><g clip-path="url(#sq-ruler)"><rect width="128" height="128" fill="#181818"/><g transform="rotate(-35 64 64)">
+        <rect x="18" y="44" width="92" height="40" rx="8" fill="#FFB300"/>
+        <rect x="34" y="44" width="6" height="16" fill="#181818"/>
+        <rect x="52" y="44" width="6" height="22" fill="#181818"/>
+        <rect x="70" y="44" width="6" height="16" fill="#181818"/>
+        <rect x="88" y="44" width="6" height="22" fill="#181818"/>
+      </g></g></svg>

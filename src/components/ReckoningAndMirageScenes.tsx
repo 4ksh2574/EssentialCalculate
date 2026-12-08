@@ -824,8 +824,15 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
         <span
           className="w-5 h-5 rounded-md flex items-center justify-center text-[14px] font-black leading-none"
           style={{
-            backgroundColor: skin.id === 'frost' ? '#60A5FA' : skin.id === 'matcha' ? '#84A96C' : '#FFB300',
-            color: '#181818',
+            backgroundColor:
+              skin.id === 'dynaprint'
+                ? skin.cardAltBg
+                : skin.id === 'frost'
+                  ? '#60A5FA'
+                  : skin.id === 'matcha'
+                    ? '#84A96C'
+                    : '#FFB300',
+            color: skin.id === 'dynaprint' ? skin.ink : '#181818',
           }}
         >
           +
@@ -833,8 +840,15 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
         <span
           className="w-5 h-5 rounded-md flex items-center justify-center text-[14px] font-black leading-none"
           style={{
-            backgroundColor: skin.id === 'frost' ? '#60A5FA' : skin.id === 'matcha' ? '#84A96C' : '#FFB300',
-            color: '#181818',
+            backgroundColor:
+              skin.id === 'dynaprint'
+                ? skin.cardAltBg
+                : skin.id === 'frost'
+                  ? '#60A5FA'
+                  : skin.id === 'matcha'
+                    ? '#84A96C'
+                    : '#FFB300',
+            color: skin.id === 'dynaprint' ? skin.ink : '#181818',
           }}
         >
           −
@@ -842,8 +856,15 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
         <span
           className="w-5 h-5 rounded-md flex items-center justify-center text-[14px] font-black leading-none"
           style={{
-            backgroundColor: skin.id === 'frost' ? '#60A5FA' : skin.id === 'matcha' ? '#84A96C' : '#FFB300',
-            color: '#181818',
+            backgroundColor:
+              skin.id === 'dynaprint'
+                ? skin.cardAltBg
+                : skin.id === 'frost'
+                  ? '#60A5FA'
+                  : skin.id === 'matcha'
+                    ? '#84A96C'
+                    : '#FFB300',
+            color: skin.id === 'dynaprint' ? skin.ink : '#181818',
           }}
         >
           ×

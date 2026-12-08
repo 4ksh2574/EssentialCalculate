@@ -1,6 +1,8 @@
-import { MaterialId, SkinId, SkinTheme, ThemeWallpaperOption } from '../types/calculator';
+import { SkinId, SkinTheme, ThemeWallpaperOption } from '../types/calculator';
+import { buildDynaprintSkin } from '../logic/wallpaperTheme';
 
 export const CORE_SKINS: SkinTheme[] = [
+  buildDynaprintSkin('#2F6FED', 'light'),
   {
     id: 'marigold',
     name: 'MARIGOLD',
@@ -275,64 +277,6 @@ export const ALL_SKINS: Record<SkinId, SkinTheme> = [...CORE_SKINS, ...STORE_SKI
   {} as Record<SkinId, SkinTheme>,
 );
 
-export interface StoreMaterialCard {
-  id: MaterialId;
-  code: string;
-  name: string;
-  bg: string;
-  keyBg: string;
-  numColor: string;
-  accentColor: string;
-}
-
-export const STORE_MATERIALS: StoreMaterialCard[] = [
-  {
-    id: 'chrome',
-    code: 'M-CRM',
-    name: 'CHROME',
-    bg: 'linear-gradient(155deg, #2C3038 0%, #15171C 100%)',
-    keyBg: 'rgba(255,255,255,0.10)',
-    numColor: '#F3F5F8',
-    accentColor: '#94A3B8',
-  },
-  {
-    id: 'glass',
-    code: 'M-GLS',
-    name: 'GLASS',
-    bg: 'linear-gradient(155deg, #1E2836 0%, #0D131B 100%)',
-    keyBg: 'rgba(255,255,255,0.14)',
-    numColor: '#FFFFFF',
-    accentColor: '#60A5FA',
-  },
-  {
-    id: 'wood',
-    code: 'M-WUD',
-    name: 'WOOD',
-    bg: 'linear-gradient(155deg, #3A2718 0%, #23160C 100%)',
-    keyBg: 'rgba(245,212,175,0.12)',
-    numColor: '#F7E2C6',
-    accentColor: '#E59852',
-  },
-  {
-    id: 'neon',
-    code: 'M-NEO',
-    name: 'NEON',
-    bg: 'linear-gradient(155deg, #0D1512 0%, #070A09 100%)',
-    keyBg: 'rgba(57, 255, 136, 0.12)',
-    numColor: '#4ADE80',
-    accentColor: '#22C55E',
-  },
-  {
-    id: 'mechanical',
-    code: 'M-MEC',
-    name: 'MECHANICAL',
-    bg: 'linear-gradient(155deg, #2A2C30 0%, #17191C 100%)',
-    keyBg: 'rgba(255,255,255,0.12)',
-    numColor: '#F8FAFC',
-    accentColor: '#F97316',
-  },
-];
-
 export const STORE_SKIN_CARDS: { id: SkinId; code: string; name: string }[] = [
   { id: 'matcha', code: 'MAT-06', name: 'MATCHA' },
   { id: 'frost', code: 'FRS-07', name: 'FROST' },
@@ -340,14 +284,21 @@ export const STORE_SKIN_CARDS: { id: SkinId; code: string; name: string }[] = [
 ];
 
 export const APP_ICONS = [
+  { id: 'operators' as const, label: 'Operators' },
+  { id: 'm3-tonal' as const, label: 'Material 3' },
+  { id: 'calc-3d' as const, label: 'Soft 3D' },
+  { id: 'calc-flat' as const, label: 'Flat Mono' },
+  { id: 'calc-dark' as const, label: 'Dark Silver' },
+  { id: 'calc-cyan' as const, label: 'Cyan Slate' },
   { id: 'classic' as const, label: 'Classic' },
   { id: 'keypad' as const, label: 'Keypad' },
   { id: 'plus' as const, label: 'Plus' },
-  { id: 'operators' as const, label: 'Operators' },
   { id: 'plus-minus' as const, label: 'Plus-Minus' },
   { id: 'percent' as const, label: 'Percent' },
   { id: 'root' as const, label: 'Root' },
   { id: 'ruler' as const, label: 'Ruler' },
+  { id: 'duck-calc' as const, label: 'Duck Root' },
+  { id: 'puppy-calc' as const, label: 'Sleepy Pup' },
 ];
 
 export const DEFAULT_THEME_WALLPAPERS: Partial<Record<SkinId, string>> = {

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128"><defs><clipPath id="sq-calc_3d"><rect width="128" height="128" rx="28"/></clipPath><linearGradient id="c3d-tile" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#F2F4F7"/>
+        <stop offset="55%" stop-color="#DCE2EA"/>
+        <stop offset="100%" stop-color="#BAC5D2"/>
+      </linearGradient>
+      <linearGradient id="c3d-body" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#3D3E42"/>
+        <stop offset="100%" stop-color="#252628"/>
+      </linearGradient>
+      <linearGradient id="c3d-white" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF"/>
+        <stop offset="100%" stop-color="#E4E7EC"/>
+      </linearGradient>
+      <linearGradient id="c3d-orange" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFB84D"/>
+        <stop offset="100%" stop-color="#F28B12"/>
+      </linearGradient></defs><g clip-path="url(#sq-calc_3d)"><rect width="128" height="128" fill="url(#c3d-tile)"/><rect x="31" y="21" width="66" height="92" rx="13" fill="rgba(22,30,40,0.22)"/>
+      <rect x="32" y="18" width="64" height="92" rx="12" fill="url(#c3d-body)" stroke="#55575C" stroke-width="1.2"/>
+      <rect x="39" y="25" width="50" height="21" rx="4.5" fill="#5A5A5E"/>
+      <path d="M41 26.5h46" stroke="rgba(0,0,0,0.28)" stroke-width="1.4" stroke-linecap="round"/>
+      <circle cx="47" cy="60.5" r="6.8" fill="rgba(0,0,0,0.34)"/>
+      <circle cx="64" cy="60.5" r="6.8" fill="rgba(0,0,0,0.34)"/>
+      <circle cx="81" cy="60.5" r="6.8" fill="rgba(0,0,0,0.34)"/>
+      <circle cx="47" cy="77.5" r="6.8" fill="rgba(0,0,0,0.34)"/>
+      <circle cx="64" cy="77.5" r="6.8" fill="rgba(0,0,0,0.34)"/>
+      <circle cx="81" cy="77.5" r="6.8" fill="rgba(0,0,0,0.34)"/>
+      <rect x="40.2" y="87.7" width="30.6" height="13.6" rx="6.8" fill="rgba(0,0,0,0.34)"/>
+      <circle cx="81" cy="94.5" r="6.8" fill="rgba(0,0,0,0.34)"/>
+      <circle cx="47" cy="59" r="6.8" fill="url(#c3d-white)"/>
+      <circle cx="64" cy="59" r="6.8" fill="url(#c3d-white)"/>
+      <circle cx="81" cy="59" r="6.8" fill="url(#c3d-orange)"/>
+      <circle cx="47" cy="76" r="6.8" fill="url(#c3d-white)"/>
+      <circle cx="64" cy="76" r="6.8" fill="url(#c3d-white)"/>
+      <circle cx="81" cy="76" r="6.8" fill="url(#c3d-orange)"/>
+      <rect x="40.2" y="86.2" width="30.6" height="13.6" rx="6.8" fill="url(#c3d-white)"/>
+      <circle cx="81" cy="93" r="6.8" fill="url(#c3d-orange)"/></g></svg>

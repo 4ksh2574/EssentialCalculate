@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128"><defs><clipPath id="sq-puppy_calc"><rect width="128" height="128" rx="28"/></clipPath></defs><g clip-path="url(#sq-puppy_calc)"><rect width="128" height="128" fill="#CDE0FF"/><rect x="33" y="25" width="60" height="86" rx="10" fill="#FFFFFF" stroke="#9BB9ED" stroke-width="2"/>
+      <rect x="41" y="33" width="44" height="17" rx="5" fill="#CDE0FF" stroke="#9BB9ED" stroke-width="1.6"/>
+      <path d="M47 61h6v-6h5v6h6v5h-6v6h-5v-6h-6v-5Z" fill="#CDE0FF" stroke="#9BB9ED" stroke-width="1.4" stroke-linejoin="round"/>
+      <rect x="66" y="61" width="19" height="5" rx="1.5" fill="#CDE0FF" stroke="#9BB9ED" stroke-width="1.4"/>
+      <path d="M48 80l4-4 3.5 3.5L59 76l4 4-3.5 3.5L63 87l-4 4-3.5-3.5L52 91l-4-4 3.5-3.5L48 80Z" fill="#CDE0FF" stroke="#9BB9ED" stroke-width="1.4" stroke-linejoin="round"/>
+      <rect x="66" y="81" width="19" height="5" rx="1.5" fill="#CDE0FF" stroke="#9BB9ED" stroke-width="1.4"/>
+      <circle cx="75.5" cy="75.5" r="2.7" fill="#CDE0FF" stroke="#9BB9ED" stroke-width="1.4"/>
+      <circle cx="75.5" cy="91.5" r="2.7" fill="#CDE0FF" stroke="#9BB9ED" stroke-width="1.4"/>
+      <path d="M101 73c-6-5-16-2-16 6 0 7 9 13 16 19 7-6 16-12 16-19 0-8-10-11-16-6Z" fill="#A6C7FF"/>
+      <path d="M58 29c-2-5 1-14 10-16 7-2 13 2 15 8 4 0 8 3 8 7 0 3-2 5-5 5H61c-2 0-3-2-3-4Z" fill="#FFFFFF" stroke="#9B7456" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M62 20c-6 2-8 9-4 13 4 3 11 0 11-5" fill="#FFFFFF" stroke="#9B7456" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M77 16c6 1 9 8 5 12" fill="#FFFFFF" stroke="#9B7456" stroke-width="2" stroke-linecap="round"/>
+      <path d="M84 22c3-2 6 0 5 3-1 3-4 3-5 1" fill="none" stroke="#9B7456" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M69 25c1.5 1.2 3.5 1.2 5 0" fill="none" stroke="#7AA9EE" stroke-width="1.6" stroke-linecap="round"/>
+      <ellipse cx="67.5" cy="27.8" rx="2.1" ry="1.2" fill="#F9C5D1"/></g></svg>

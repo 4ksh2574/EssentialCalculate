@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128"><defs><clipPath id="sq-calc_cyan"><rect width="128" height="128" rx="28"/></clipPath><linearGradient id="ccy-scr" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#5CE8FF"/>
+        <stop offset="100%" stop-color="#22B4F5"/>
+      </linearGradient></defs><g clip-path="url(#sq-calc_cyan)"><rect width="128" height="128" fill="#F5F7FA"/><rect x="27" y="14" width="74" height="100" rx="10" fill="#7B828C"/>
+      <rect x="36" y="23" width="56" height="18" rx="4" fill="url(#ccy-scr)"/>
+      <rect x="36" y="48" width="16" height="16" rx="3.5" fill="#CFD8E3"/>
+      <rect x="56" y="48" width="16" height="16" rx="3.5" fill="#CFD8E3"/>
+      <rect x="76" y="48" width="16" height="16" rx="3.5" fill="#CFD8E3"/>
+      <rect x="36" y="69" width="16" height="16" rx="3.5" fill="#CFD8E3"/>
+      <rect x="56" y="69" width="16" height="16" rx="3.5" fill="#CFD8E3"/>
+      <rect x="36" y="90" width="16" height="16" rx="3.5" fill="#CFD8E3"/>
+      <rect x="56" y="90" width="16" height="16" rx="3.5" fill="#CFD8E3"/>
+      <rect x="76" y="69" width="16" height="37" rx="3.5" fill="#0B3E7B"/></g><rect x="1.5" y="1.5" width="125" height="125" rx="27" fill="none" stroke="#DCE2EC" stroke-width="2"/></svg>

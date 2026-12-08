@@ -15,6 +15,10 @@ interface DotMatrixDisplayProps {
   clearTick?: number;
   replaceTick?: number;
   isEvaluated?: boolean;
+  isHeadline?: boolean;
+  tiltX?: number;
+  tiltY?: number;
+  isTilting?: boolean;
 }
 
 interface CharSlot {
@@ -24,7 +28,10 @@ interface CharSlot {
   stableKey: string;
 }
 
-const SYMBOL_CHARS = new Set(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.', ',', '-', '+', '%', 'e', 'E', 'π', '!', '$', '€', '£', '₹', '৳']);
+const SYMBOL_CHARS = new Set([
+  '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
+  '.', ',', '-', '+', '%', 'e', 'E', 'π', '!', '$', '€', '£', '₹', '৳',
+]);
 
 function getCharAdvance(ch: string, legacyFont: boolean): number {
   if (legacyFont) {
@@ -84,6 +91,17 @@ function buildCharSlots(value: string, legacyFont: boolean): { slots: CharSlot[]
   return { slots, totalWidth: Math.max(1, cursor) };
 }
 
+function estimateHeadlineWidth(text: string, legacyFont: boolean): number {
+  let width = 0;
+  for (const ch of text) {
+    if (ch === ' ') width += legacyFont ? 24 : 20;
+    else if (ch === 'I' || ch === '!' || ch === "'" || ch === '.') width += legacyFont ? 28 : 22;
+    else if (ch === 'W' || ch === 'M') width += legacyFont ? 68 : 54;
+    else width += legacyFont ? 54 : 43;
+  }
+  return Math.max(60, width);
+}
+
 export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
   value,
   skin,
@@ -98,23 +116,28 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
   clearTick = 0,
   replaceTick = 0,
   isEvaluated = false,
+  isHeadline = false,
+  tiltX = 0,
+  tiltY = 0,
+  isTilting = false,
 }) => {
   const rawUid = useId().replace(/:/g, '');
   const patternId = `dot-pat-${rawUid}`;
 
   const fillColor = colorOverride ?? (isMuted ? skin.inkZero : skin.ink);
   const useHalftone =
+    !legacyFont &&
     !skin.isBlueprint &&
     skin.id !== 'charcoal' &&
     skin.id !== 'reckoning' &&
     skin.id !== 'mirage';
   const show3DShadow = !liteEffectsMode && !skin.isBlueprint;
   const fontFamily = legacyFont ? 'var(--font-legacy), sans-serif' : 'var(--font-display), sans-serif';
-  const containerH = Math.round(baseHeight * 1.14);
+  const containerH = isHeadline ? Math.round(baseHeight * 0.72) : Math.round(baseHeight * 1.14);
 
   const isSymbolic = useMemo(
-    () => value.length > 0 && Array.from(value).every((ch) => SYMBOL_CHARS.has(ch)),
-    [value],
+    () => !isHeadline && value.length > 0 && Array.from(value).every((ch) => SYMBOL_CHARS.has(ch)),
+    [value, isHeadline],
   );
 
   // Track last active display for upward clear swoosh without blocking typing
@@ -143,6 +166,9 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
 
   const charCount = value.length;
   const targetHeight = useMemo(() => {
+    if (isHeadline) {
+      return Math.round(baseHeight * 0.56);
+    }
     if (legacyFont) {
       if (charCount <= 4) return Math.round(baseHeight * 0.94);
       if (charCount <= 6) return Math.round(baseHeight * 0.8);
@@ -156,7 +182,7 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
     if (charCount <= 11) return Math.round(baseHeight * 0.72);
     if (charCount <= 15) return Math.round(baseHeight * 0.55);
     return Math.round(baseHeight * 0.42);
-  }, [charCount, baseHeight, legacyFont]);
+  }, [charCount, baseHeight, legacyFont, isHeadline]);
 
   // SVG internal coordinate system at fixed fontSize = 100
   const svgFontSize = 100;
@@ -178,20 +204,159 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
   const centeredX = (maxWidth - totalWidth * scale) / 2;
   const centeredY = (containerH - 100 * scale) / 2;
 
-  // Fine crisp halftone dot grid matching the perforated Newsprint reference
-  const patStep = legacyFont ? 4.0 : 3.85;
-  const patRadius = legacyFont ? 0.92 : 0.88;
-  const shadowDx = isMuted ? 3.2 : legacyFont ? 4.6 : 4.2;
-  const shadowDy = isMuted ? 4.0 : legacyFont ? 5.6 : 5.0;
+  // Fine crisp halftone dot grid matching the perforated Print reference
+  const patStep = isHeadline ? 3.4 : legacyFont ? 4.0 : 3.7;
+  const patRadius = isHeadline ? 0.76 : legacyFont ? 0.92 : 0.86;
+
+  // Dynamic 3D shadow parallax responsive to interactive pointer tilt
+  const baseShadowDx = isMuted ? 3.0 : isHeadline ? 4.4 : legacyFont ? 4.6 : 4.5;
+  const baseShadowDy = isMuted ? 3.8 : isHeadline ? 5.2 : legacyFont ? 5.6 : 5.4;
+  const parallaxDx = liteEffectsMode ? 0 : -tiltX * 5.2;
+  const parallaxDy = liteEffectsMode ? 0 : -tiltY * 4.8;
+  const shadowDx = baseShadowDx + parallaxDx;
+  const shadowDy = baseShadowDy + parallaxDy;
+
+  // Rich crisp block shadow color matching the video's Pop-Art extruded outline look
+  const extrudedShadowColor = isMuted
+    ? skin.shadowDot
+    : skin.isDark
+      ? 'rgba(0, 0, 0, 0.74)'
+      : skin.ink;
+  const extrudedShadowOpacity = isMuted ? 0.65 : skin.isDark ? 0.92 : 0.88;
 
   // Trigger clean CSS answer impact on '=' and fresh pop on replace
   const showEvalImpact = !liteEffectsMode && isEvaluated && evaluateTick > 0 && !isMuted;
   const impactKey = showEvalImpact ? `eval-${evaluateTick}` : `input-${replaceTick}`;
-  const impactClass = showEvalImpact
-    ? 'anim-answer-impact'
-    : !liteEffectsMode && replaceTick > 0 && !isMuted
-      ? 'anim-digit-pop'
-      : '';
+  const impactClass = isHeadline
+    ? liteEffectsMode
+      ? ''
+      : 'anim-headline-pop'
+    : showEvalImpact
+      ? 'anim-answer-impact'
+      : !liteEffectsMode && replaceTick > 0 && !isMuted
+        ? 'anim-digit-pop'
+        : '';
+
+  // Interactive 3D CSS perspective transform applied to container
+  const tiltTransform = liteEffectsMode
+    ? 'none'
+    : `perspective(640px) rotateX(${(-tiltY * 14).toFixed(2)}deg) rotateY(${(tiltX * 16).toFixed(2)}deg) scale(${isTilting ? 1.025 : 1})`;
+
+  const tiltTransition = liteEffectsMode
+    ? 'none'
+    : isTilting
+      ? 'transform 55ms linear'
+      : 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)';
+
+  // Headline SVG mode (e.g. "NOW THAT'S A STORY", "SOURCE CONFIRMED", "THAT'S TOO LONG", "EXTRA! EXTRA!")
+  if (isHeadline) {
+    const estW = estimateHeadlineWidth(value, legacyFont);
+    const hlScale = Math.min(targetHeight / 78, maxWidth / (estW + 18));
+    const hlW = estW * hlScale;
+    const hlX = (maxWidth - hlW) / 2;
+    const hlY = (containerH - 96 * hlScale) / 2;
+    const blueprintStroke = colorOverride ?? '#FFFFFF';
+
+    return (
+      <div
+        className={`relative flex items-center justify-center select-none w-full ${className}`}
+        style={{
+          height: containerH,
+          transform: tiltTransform,
+          transition: tiltTransition,
+          transformStyle: 'preserve-3d',
+        }}
+        data-testid="detective-headline-display"
+      >
+        <svg
+          width={maxWidth}
+          height={containerH}
+          viewBox={`0 0 ${maxWidth} ${containerH}`}
+          className="overflow-visible max-w-full"
+          aria-label={value}
+          role="img"
+        >
+          {useHalftone && (
+            <defs>
+              <pattern
+                id={patternId}
+                width={patStep}
+                height={patStep}
+                patternUnits="userSpaceOnUse"
+              >
+                <rect width={patStep} height={patStep} fill={fillColor} />
+                <circle
+                  cx={patStep / 2}
+                  cy={patStep / 2}
+                  r={patRadius}
+                  fill={skin.canvasBg}
+                  opacity={0.84}
+                />
+              </pattern>
+            </defs>
+          )}
+
+          <g
+            style={{
+              transform: `translate3d(${hlX}px, ${hlY}px, 0) scale(${hlScale})`,
+              transformOrigin: '0 0',
+            }}
+          >
+            <g
+              key={value}
+              className={impactClass}
+              style={{ transformOrigin: `${estW / 2}px 44px` }}
+            >
+              {show3DShadow && (
+                <text
+                  x={estW / 2 + shadowDx}
+                  y={baselineY + shadowDy}
+                  textAnchor="middle"
+                  fontFamily={fontFamily}
+                  fontWeight={800}
+                  fontSize={svgFontSize}
+                  letterSpacing={legacyFont ? '-1' : '1.5'}
+                  fill={extrudedShadowColor}
+                  opacity={extrudedShadowOpacity}
+                >
+                  {value}
+                </text>
+              )}
+
+              <text
+                x={estW / 2}
+                y={baselineY}
+                textAnchor="middle"
+                fontFamily={fontFamily}
+                fontWeight={800}
+                fontSize={svgFontSize}
+                letterSpacing={legacyFont ? '-1' : '1.5'}
+                fill={
+                  skin.isBlueprint
+                    ? 'none'
+                    : useHalftone
+                      ? `url(#${patternId})`
+                      : fillColor
+                }
+                stroke={
+                  skin.isBlueprint
+                    ? blueprintStroke
+                    : show3DShadow
+                      ? skin.canvasBg
+                      : 'none'
+                }
+                strokeWidth={skin.isBlueprint ? 1.8 : show3DShadow ? 3.2 : 0}
+                strokeLinejoin="round"
+                style={{ paintOrder: 'stroke fill' }}
+              >
+                {value}
+              </text>
+            </g>
+          </g>
+        </svg>
+      </div>
+    );
+  }
 
   if (!isSymbolic) {
     const effectiveChars = Math.max(1, Math.min(charCount, 18));
@@ -203,13 +368,20 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
       ),
     );
     const shouldWrap = charCount > 18;
-    const shadowOffset = wordSize < 42 ? '2px 2.5px 0px' : '3px 4px 0px';
+    const wordDx = (shadowDx * 0.72).toFixed(1);
+    const wordDy = (shadowDy * 0.72).toFixed(1);
+    const shadowOffset = wordSize < 42 ? `${wordDx}px ${wordDy}px 0px` : `${wordDx}px ${wordDy}px 0px`;
     return (
       <div
         className={`flex items-center justify-center select-none overflow-hidden px-2 ${
           shouldWrap ? 'whitespace-normal' : 'whitespace-nowrap'
         } ${className}`}
-        style={{ minHeight: containerH, maxWidth: maxWidth + 24 }}
+        style={{
+          minHeight: containerH,
+          maxWidth: maxWidth + 24,
+          transform: tiltTransform,
+          transition: tiltTransition,
+        }}
       >
         <span
           key={impactKey}
@@ -235,7 +407,13 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
   return (
     <div
       className={`relative flex items-center justify-center select-none w-full ${className}`}
-      style={{ height: containerH }}
+      style={{
+        height: containerH,
+        transform: tiltTransform,
+        transition: tiltTransition,
+        transformStyle: 'preserve-3d',
+      }}
+      data-tilt-active={!liteEffectsMode && isTilting ? 'true' : 'false'}
     >
       {/* Outgoing upward clear swoosh ghost */}
       {swooshGhost && (
@@ -280,7 +458,7 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
                 cy={patStep / 2}
                 r={patRadius}
                 fill={skin.canvasBg}
-                opacity={isMuted ? 0.72 : 0.88}
+                opacity={isMuted ? 0.72 : 0.86}
               />
             </pattern>
           </defs>
@@ -323,8 +501,8 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
                   {/* Blueprint Wireframe Shadow */}
                   {skin.isBlueprint && !liteEffectsMode && (
                     <text
-                      x={2.6}
-                      y={baselineY + 3.2}
+                      x={2.6 - tiltX * 2.5}
+                      y={baselineY + 3.2 - tiltY * 2.5}
                       textAnchor="middle"
                       fontFamily={fontFamily}
                       fontWeight={700}
@@ -337,7 +515,7 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
                     </text>
                   )}
 
-                  {/* Solid / Halftone Offset Cast Shadow */}
+                  {/* Solid / Crisp Extruded 3D Cast Block Shadow */}
                   {show3DShadow && (
                     <text
                       x={shadowDx}
@@ -346,14 +524,14 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
                       fontFamily={fontFamily}
                       fontWeight={700}
                       fontSize={svgFontSize}
-                      fill={skin.shadowDot}
-                      opacity={isMuted ? 0.55 : 1}
+                      fill={extrudedShadowColor}
+                      opacity={extrudedShadowOpacity}
                     >
                       {slot.ch}
                     </text>
                   )}
 
-                  {/* Foreground Numeral Glyph */}
+                  {/* Foreground Numeral Glyph with thin canvasBg rim separating face from 3D extrusion */}
                   <text
                     x={0}
                     y={baselineY}
@@ -368,8 +546,26 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
                           ? `url(#${patternId})`
                           : fillColor
                     }
-                    stroke={skin.isBlueprint ? blueprintStroke : 'none'}
-                    strokeWidth={skin.isBlueprint ? (isMuted ? 1.45 : 1.7) : 0}
+                    stroke={
+                      skin.isBlueprint
+                        ? blueprintStroke
+                        : show3DShadow
+                          ? skin.canvasBg
+                          : 'none'
+                    }
+                    strokeWidth={
+                      skin.isBlueprint
+                        ? isMuted
+                          ? 1.45
+                          : 1.7
+                        : show3DShadow
+                          ? isMuted
+                            ? 2.1
+                            : 3.1
+                          : 0
+                    }
+                    strokeLinejoin="round"
+                    style={{ paintOrder: 'stroke fill' }}
                   >
                     {slot.ch}
                   </text>

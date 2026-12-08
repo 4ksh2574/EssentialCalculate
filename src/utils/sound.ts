@@ -10,9 +10,6 @@ const MELLOW_NOTES = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
 const RECKONING_SCALE = [146.83, 155.56, 174.61, 220.0, 233.08, 293.66];
 const MIRAGE_SCALE = [220.0, 233.08, 277.18, 293.66, 329.63, 440.0];
 const VICE6_NOTES = [293.66, 349.23, 440.0, 523.25, 659.25, 587.33];
-const CHROME_NOTES = [880.0, 987.77, 1174.66, 1318.51, 1479.98];
-const GLASS_NOTES = [1046.5, 1174.66, 1318.51, 1567.98, 1760.0];
-const WOOD_NOTES = [329.63, 392.0, 440.0, 523.25, 587.33];
 
 export const SOUND_PROFILE_LABELS: Record<SoundProfile, string> = {
   pop: 'POP',
@@ -21,25 +18,15 @@ export const SOUND_PROFILE_LABELS: Record<SoundProfile, string> = {
   vice6: 'VICE VI',
   reckoning: 'RECKONING',
   mirage: 'MIRAGE',
-  chrome: 'CHROME',
-  glass: 'GLASS',
-  wood: 'WOOD',
-  neon: 'NEON',
-  mechanical: 'MECHANICAL',
 };
 
 export const SOUND_DESCRIPTIONS: Record<SoundProfile, string> = {
   pop: 'Bubbly pops that play a melody as you type',
   mellow: 'Soft, warm marimba tones',
-  typewriter: 'Crisp mechanical keystrokes',
+  typewriter: 'Crisp typewriter keystrokes',
   vice6: '80s Miami analog synth plucks & neon Vice brass chord',
   reckoning: 'Doomsday clockwork escapement ticks & cinematic brass chime',
   mirage: 'Arrakis desert Thumper pulse & shimmering spice chime',
-  chrome: 'Cold brushed-steel metallic bell partials',
-  glass: 'Delicate crystalline harmonic pings',
-  wood: 'Hollow warm rosewood marimba knocks',
-  neon: 'Arcade cyber-synth laser blips',
-  mechanical: 'Heavy clicky switch bottom-out thock',
 };
 
 function getAudioContext(): AudioContext | null {
@@ -358,138 +345,21 @@ export function playCalcSound(
     return;
   }
 
-  // 3. CHROME (Brushed steel harmonic bell)
-  if (profile === 'chrome') {
-    const base =
-      kind === 'equals'
-        ? 1174.66
-        : kind === 'clear'
-          ? 440
-          : CHROME_NOTES[noteIndex++ % CHROME_NOTES.length];
-    const partials = kind === 'equals' ? [1, 2.0, 2.76] : [1, 2.756];
-    partials.forEach((ratio, i) => {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(base * ratio, now);
-      g.gain.setValueAtTime(gainLevel * (i === 0 ? 0.65 : 0.25), now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + (kind === 'equals' ? 0.24 : 0.095));
-      osc.connect(g);
-      g.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.26);
-    });
-    return;
-  }
-
-  // 4. GLASS (Crystalline ping)
-  if (profile === 'glass') {
-    const freq =
-      kind === 'equals'
-        ? 1567.98
-        : kind === 'clear'
-          ? 783.99
-          : GLASS_NOTES[noteIndex++ % GLASS_NOTES.length];
-    const osc = ctx.createOscillator();
-    const shimmer = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    shimmer.type = 'sine';
-    osc.frequency.setValueAtTime(freq, now);
-    shimmer.frequency.setValueAtTime(freq * 1.5, now);
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(gainLevel * 0.72, now + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.001, now + (kind === 'equals' ? 0.28 : 0.14));
-    osc.connect(g);
-    shimmer.connect(g);
-    g.connect(ctx.destination);
-    osc.start(now);
-    shimmer.start(now);
-    osc.stop(now + 0.29);
-    shimmer.stop(now + 0.29);
-    return;
-  }
-
-  // 5. WOOD (Warm hollow marimba knock)
-  if (profile === 'wood') {
-    const freq =
-      kind === 'equals'
-        ? 587.33
-        : kind === 'clear'
-          ? 246.94
-          : WOOD_NOTES[noteIndex++ % WOOD_NOTES.length];
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(freq * 1.15, now);
-    osc.frequency.exponentialRampToValueAtTime(freq, now + 0.02);
-    g.gain.setValueAtTime(gainLevel * 0.95, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + (kind === 'equals' ? 0.16 : 0.075));
-    osc.connect(g);
-    g.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.17);
-    return;
-  }
-
-  // 6. NEON (Cyberpunk arc synth)
-  if (profile === 'neon') {
-    if (kind === 'equals') {
-      [440, 554.37, 659.25, 880].forEach((f, idx) => {
-        const osc = ctx.createOscillator();
-        const lp = ctx.createBiquadFilter();
-        const g = ctx.createGain();
-        const t = now + idx * 0.028;
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(f, t);
-        lp.type = 'lowpass';
-        lp.frequency.setValueAtTime(2400, t);
-        lp.frequency.exponentialRampToValueAtTime(520, t + 0.14);
-        g.gain.setValueAtTime(gainLevel * 0.45, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-        osc.connect(lp);
-        lp.connect(g);
-        g.connect(ctx.destination);
-        osc.start(t);
-        osc.stop(t + 0.16);
-      });
-      return;
-    }
-    const osc = ctx.createOscillator();
-    const lp = ctx.createBiquadFilter();
-    const g = ctx.createGain();
-    osc.type = 'square';
-    const f = kind === 'operator' ? 740 : kind === 'clear' ? 320 : 620 + (noteIndex++ % 5) * 75;
-    osc.frequency.setValueAtTime(f, now);
-    osc.frequency.exponentialRampToValueAtTime(kind === 'clear' ? 140 : f * 1.18, now + 0.05);
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(1900, now);
-    g.gain.setValueAtTime(gainLevel * 0.45, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
-    osc.connect(lp);
-    lp.connect(g);
-    g.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.075);
-    return;
-  }
-
-  // 7. TYPEWRITER / MECHANICAL (Crisp tactile switch)
-  if (profile === 'typewriter' || profile === 'mechanical') {
-    const isMech = profile === 'mechanical';
+  // 3. TYPEWRITER (Crisp tactile switch)
+  if (profile === 'typewriter') {
     const noise = ctx.createBufferSource();
     noise.buffer = getNoiseBuffer(ctx);
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.setValueAtTime(
-      kind === 'equals' ? 1600 : kind === 'clear' ? 950 : isMech ? 2650 : 2200,
+      kind === 'equals' ? 1600 : kind === 'clear' ? 950 : 2200,
       now,
     );
-    filter.Q.value = isMech ? 2.2 : 1.6;
+    filter.Q.value = 1.6;
 
     const g = ctx.createGain();
-    g.gain.setValueAtTime(gainLevel * (isMech ? 1.65 : 1.4), now);
+    g.gain.setValueAtTime(gainLevel * 1.4, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
 
     noise.connect(filter);
@@ -497,20 +367,6 @@ export function playCalcSound(
     g.connect(ctx.destination);
     noise.start(now);
     noise.stop(now + 0.028);
-
-    if (isMech) {
-      const thock = ctx.createOscillator();
-      const tg = ctx.createGain();
-      thock.type = 'sine';
-      thock.frequency.setValueAtTime(kind === 'equals' ? 220 : 170, now);
-      thock.frequency.exponentialRampToValueAtTime(75, now + 0.032);
-      tg.gain.setValueAtTime(gainLevel * 0.75, now);
-      tg.gain.exponentialRampToValueAtTime(0.001, now + 0.038);
-      thock.connect(tg);
-      tg.connect(ctx.destination);
-      thock.start(now);
-      thock.stop(now + 0.042);
-    }
 
     if (kind === 'equals') {
       const bell = ctx.createOscillator();
@@ -621,6 +477,102 @@ export function triggerHaptic(enabled: boolean, intensity: number, heavy = false
       navigator.vibrate(ms);
     } catch {
       // Ignore on unsupported contexts
+    }
+  }
+}
+
+export function playDetectiveLeadSound(
+  enabled: boolean,
+  volume: number,
+  leadId: 1 | 2 | 3 | 4 | 5,
+): void {
+  if (!enabled || volume <= 0) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const gainLevel = Math.max(0.01, Math.min(1, volume / 100)) * 0.25;
+  const now = ctx.currentTime;
+
+  if (leadId === 2) {
+    // Crisp typewriter carriage return bell ding
+    [1760, 2637.02].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(gainLevel * (idx === 0 ? 0.95 : 0.42), now + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.5);
+    });
+    return;
+  }
+
+  if (leadId === 5) {
+    // Suspenseful low press thump followed by bright Newsprint chord at 0.52s
+    const sub = ctx.createOscillator();
+    const sg = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(110, now);
+    sub.frequency.exponentialRampToValueAtTime(42, now + 0.44);
+    sg.gain.setValueAtTime(gainLevel * 1.15, now);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+    sub.connect(sg);
+    sg.connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + 0.48);
+
+    const chord = [523.25, 659.25, 783.99, 1046.5];
+    chord.forEach((f, idx) => {
+      const t = now + 0.52 + idx * 0.035;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(gainLevel * 0.65, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.45);
+    });
+    return;
+  }
+
+  // Investigative mystery stinger for Leads 1, 3, 4
+  const motif =
+    leadId === 4
+      ? [392, 493.88, 587.33, 783.99]
+      : [440, 554.37, 659.25];
+  motif.forEach((f, idx) => {
+    const t = now + idx * 0.065;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(gainLevel * 0.65, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.26);
+  });
+
+  if (leadId === 4 && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance("That's what she said");
+      utter.volume = Math.max(0.1, Math.min(1, volume / 100));
+      utter.rate = 1.04;
+      utter.pitch = 1.02;
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // Ignore if speech synthesis is unavailable in headless/sandboxed contexts
     }
   }
 }

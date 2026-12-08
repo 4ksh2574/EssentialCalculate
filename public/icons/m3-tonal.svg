@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128"><defs><clipPath id="sq-m3_tonal"><rect width="128" height="128" rx="28"/></clipPath><linearGradient id="m3-bg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#E8F0FE"/>
+        <stop offset="100%" stop-color="#C8DDFC"/>
+      </linearGradient></defs><g clip-path="url(#sq-m3_tonal)"><rect width="128" height="128" fill="url(#m3-bg)"/><rect x="22" y="22" width="38" height="38" rx="14" fill="#FFFFFF"/>
+      <rect x="68" y="22" width="38" height="38" rx="19" fill="#A8C7FA"/>
+      <rect x="22" y="68" width="38" height="38" rx="19" fill="#FFFFFF"/>
+      <rect x="68" y="68" width="38" height="38" rx="14" fill="#0B57D0"/>
+      <path d="M41 33v16M33 41h16" stroke="#041E49" stroke-width="5.2" stroke-linecap="round"/>
+      <path d="M79 41h16" stroke="#041E49" stroke-width="5.2" stroke-linecap="round"/>
+      <path d="M35 81l12 12M47 81L35 93" stroke="#041E49" stroke-width="5.2" stroke-linecap="round"/>
+      <path d="M78 82.5h18M78 91.5h18" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/></g></svg>
