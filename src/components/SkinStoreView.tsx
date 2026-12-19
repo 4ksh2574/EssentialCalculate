@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ArrowLeft, Check, ImagePlus, RefreshCw, Sparkles } from 'lucide-react';
+import { GlassButton } from '@/components/liquid-glass';
 import {
   ALL_SKINS,
   CORE_SKINS,
@@ -15,6 +16,7 @@ import {
   ViceLogoArt,
   ViceMiamiOverlay,
 } from './ReckoningAndMirageScenes';
+import { SPRING_SCREEN, shouldDismissHorizontalSwipe } from '../logic/motionPhysics';
 
 interface SkinStoreViewProps {
   skin: SkinTheme;
@@ -58,33 +60,49 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
 
   return (
     <motion.div
-      initial={{ x: '22%', opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      exit={{ x: '22%', opacity: 0 }}
-      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-      className={`relative flex flex-col h-full w-full select-none will-change-transform ${
+      initial={{ x: '100%' }}
+      animate={{ x: 0 }}
+      exit={{
+        x: '100%',
+        transition: { duration: settings.liteEffectsMode ? 0.14 : 0.24, ease: [0.32, 0.72, 0, 1] },
+      }}
+      transition={settings.liteEffectsMode ? { duration: 0.14 } : SPRING_SCREEN}
+      drag={settings.liteEffectsMode ? false : 'x'}
+      dragDirectionLock
+      dragConstraints={{ left: 0, right: 320 }}
+      dragSnapToOrigin
+      dragElastic={{ left: 0, right: 0.25 }}
+      onDragEnd={(_, info) => {
+        if (shouldDismissHorizontalSwipe(info.offset.x, info.velocity.x)) {
+          onBack();
+        }
+      }}
+      className={`absolute inset-0 z-50 flex flex-col h-full w-full select-none will-change-transform ${
         skin.isBlueprint ? 'bg-blueprint-grid' : ''
       }`}
       style={{ backgroundColor: skin.canvasBg, color: skin.ink }}
     >
       {/* Header */}
       <header className="relative flex items-center justify-center px-5 pt-[max(16px,env(safe-area-inset-top))] pb-3 shrink-0">
-        <button
-          type="button"
+        <GlassButton
+          size="md"
+          material="clear"
+          tint={0.12}
+          optics={{ mirror: 0, cursorLight: false }}
+          glassDisabled={settings.liteEffectsMode}
+          icon={<ArrowLeft className="w-5 h-5" strokeWidth={2.1} />}
           onClick={onBack}
           aria-label="Back from skin store"
-          className="absolute left-4 w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+          className="!absolute left-4 !size-11"
           style={{ color: skin.ink }}
-        >
-          <ArrowLeft className="w-5 h-5" strokeWidth={2.1} />
-        </button>
+        />
         <h1 className="font-condensed text-[21px] font-bold tracking-wider uppercase">
           SKIN STORE
         </h1>
       </header>
 
       {/* Scrollable Store Content */}
-      <div className="flex-1 overflow-y-auto px-5 pb-[max(40px,env(safe-area-inset-bottom))] no-scrollbar">
+      <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(40px,env(safe-area-inset-bottom))] no-scrollbar">
         {/* CURATED TOP PEDESTAL: SYSTEM + MAIN 4 CORE ORIGINALS */}
         <section
           className="rounded-2xl p-4 mb-4 border contain-card"
@@ -280,34 +298,38 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
           />
 
           <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
+            <GlassButton
+              size="md"
+              material="tinted"
+              glassDisabled={settings.liteEffectsMode}
+              icon={<ImagePlus className="w-3.5 h-3.5" />}
               onClick={() => fileInputRef.current?.click()}
-              className="min-h-[44px] px-3 rounded-xl font-condensed text-[12px] font-bold tracking-wider uppercase flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-transform"
+              className="!h-11 !px-3 rounded-xl font-condensed text-[12px] font-bold tracking-wider uppercase"
               style={{
                 backgroundColor: skin.accent,
                 color: skin.accentText,
               }}
               data-testid="dynaprint-pick-image-btn"
             >
-              <ImagePlus className="w-3.5 h-3.5" />
-              <span>PICK WALLPAPER</span>
-            </button>
+              PICK WALLPAPER
+            </GlassButton>
 
-            <button
-              type="button"
+            <GlassButton
+              size="md"
+              material="clear"
+              tint={0.2}
+              optics={{ mirror: 0, cursorLight: false }}
+              glassDisabled={settings.liteEffectsMode}
+              icon={<RefreshCw className="w-3.5 h-3.5" style={{ color: skin.accent }} />}
               onClick={onSyncDeviceWallpaper}
-              className="min-h-[44px] px-3 rounded-xl font-condensed text-[12px] font-bold tracking-wider uppercase flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-transform border"
+              className="!h-11 !px-3 rounded-xl font-condensed text-[12px] font-bold tracking-wider uppercase"
               style={{
-                backgroundColor: 'transparent',
                 color: skin.ink,
-                borderColor: skin.divider,
               }}
               data-testid="dynaprint-sync-device-btn"
             >
-              <RefreshCw className="w-3.5 h-3.5" style={{ color: skin.accent }} />
-              <span>SYNC DEVICE</span>
-            </button>
+              SYNC DEVICE
+            </GlassButton>
           </div>
         </section>
 
@@ -376,7 +398,10 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
                 {viceWallpaper?.label}
               </span>
             </div>
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            <div
+              onPointerDownCapture={(e) => e.stopPropagation()}
+              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"
+            >
               {viceWallpapers.map((wp) => {
                 const selected = viceWallpaper?.id === wp.id;
                 return (
@@ -417,30 +442,31 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
           </div>
 
           <div className="relative z-10 flex items-center gap-2 mt-3">
-            <button
-              type="button"
+            <GlassButton
+              size="xs"
+              material="clear"
+              tint={0.28}
+              optics={{ mirror: 0, cursorLight: false }}
+              glassDisabled={settings.liteEffectsMode}
               onClick={() => onOpenDunesday('vice6')}
-              className="px-3.5 py-1.5 rounded-full text-[11px] font-bold tracking-wider uppercase border border-white/25 bg-black/30 text-white cursor-pointer active:scale-95 transition-transform"
+              className="!h-8 !px-3.5 text-[11px] font-bold tracking-wider uppercase bg-black/30 text-white"
             >
               INSPECT
-            </button>
-            <button
-              type="button"
+            </GlassButton>
+            <GlassButton
+              size="xs"
+              material="tinted"
+              glassDisabled={settings.liteEffectsMode}
+              icon={viceActive ? <Check className="w-3 h-3" /> : undefined}
               onClick={() => onUnlockAndApplySkin('vice6', viceWallpaper?.id)}
-              className="flex items-center gap-1 px-4 py-1.5 rounded-full text-[11px] font-bold tracking-wider uppercase cursor-pointer active:scale-95 transition-transform shadow-md"
+              className="!h-8 !px-4 text-[11px] font-bold tracking-wider uppercase shadow-md"
               style={{
                 backgroundColor: viceActive ? '#FFF5FB' : '#FF46A2',
                 color: viceActive ? '#240B47' : '#FFFFFF',
               }}
             >
-              {viceActive ? (
-                <>
-                  <Check className="w-3 h-3" /> ACTIVE
-                </>
-              ) : (
-                'APPLY THEME'
-              )}
-            </button>
+              {viceActive ? 'ACTIVE' : 'APPLY THEME'}
+            </GlassButton>
           </div>
         </div>
 
@@ -568,25 +594,22 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
                       {code}
                     </div>
                   </div>
-                  <button
-                    type="button"
+                  <GlassButton
+                    size="xs"
+                    material="tinted"
+                    glassDisabled={settings.liteEffectsMode}
+                    icon={active ? <Check className="w-3 h-3" /> : undefined}
                     onClick={() =>
                       onUnlockAndApplySkin(id, id === 'reckoning' ? reckoningWallpaper?.id : undefined)
                     }
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer"
+                    className="!h-7 !px-3 text-[11px] font-bold"
                     style={{
                       backgroundColor: active ? skin.accent : skin.accentSoft,
                       color: active ? skin.accentText : skin.accent,
                     }}
                   >
-                    {active ? (
-                      <>
-                        <Check className="w-3 h-3" /> ACTIVE
-                      </>
-                    ) : (
-                      'APPLY'
-                    )}
-                  </button>
+                    {active ? 'ACTIVE' : 'APPLY'}
+                  </GlassButton>
                 </div>
               </div>
             );
@@ -612,19 +635,24 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
                 {reckoningWallpaper?.label}
               </div>
             </div>
-            <button
-              type="button"
+            <GlassButton
+              size="xs"
+              material="tinted"
+              glassDisabled={settings.liteEffectsMode}
               onClick={() => onUnlockAndApplySkin('reckoning', reckoningWallpaper?.id)}
-              className="px-3 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase cursor-pointer active:scale-95 transition-transform"
+              className="!h-7 !px-3 text-[10px] font-bold tracking-wider uppercase"
               style={{
                 backgroundColor: settings.skin === 'reckoning' ? '#E8F7ED' : '#3CE87A',
                 color: '#051A0D',
               }}
             >
               {settings.skin === 'reckoning' ? 'ACTIVE' : 'APPLY WITH WALLPAPER'}
-            </button>
+            </GlassButton>
           </div>
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <div
+            onPointerDownCapture={(e) => e.stopPropagation()}
+            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
+          >
             {reckoningWallpapers.map((wp) => {
               const selected = reckoningWallpaper?.id === wp.id;
               return (
@@ -710,24 +738,21 @@ export const SkinStoreView: React.FC<SkinStoreViewProps> = ({
                       {card.code}
                     </div>
                   </div>
-                  <button
-                    type="button"
+                  <GlassButton
+                    size="xs"
+                    material="tinted"
+                    glassDisabled={settings.liteEffectsMode || !active}
+                    icon={active ? <Check className="w-2.5 h-2.5" /> : undefined}
                     onClick={() => onUnlockAndApplySkin(card.id)}
-                    className="flex items-center gap-0.5 px-2 py-1 rounded-full text-[10px] font-bold cursor-pointer shrink-0"
+                    className="!h-6 !px-2 text-[10px] font-bold shrink-0"
                     style={{
                       backgroundColor: active ? skin.accent : skin.accentSoft,
                       color: active ? skin.accentText : skin.accent,
                     }}
                     data-testid={`apply-skin-btn-${card.id}`}
                   >
-                    {active ? (
-                      <>
-                        <Check className="w-2.5 h-2.5" /> ON
-                      </>
-                    ) : (
-                      'APPLY'
-                    )}
-                  </button>
+                    {active ? 'ON' : 'APPLY'}
+                  </GlassButton>
                 </div>
               </div>
             );

@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { LiquidGlassProvider, sweepFrom, sweepPage, warmSweep } from '@/components/liquid-glass';
 import { ALL_SKINS, DEFAULT_THEME_WALLPAPERS } from './data/skins';
 import { APP_ICON_BY_ID } from './data/appIconsRegistry';
 import { buildDynaprintSkin } from './logic/wallpaperTheme';
@@ -42,13 +44,26 @@ import {
   getActiveDetectiveLead,
   sanitizeDetectiveState,
 } from './logic/detectiveCase';
+import {
+  KisiMiniEasterEggResult,
+  KisiMiniScoldTracker,
+  evaluateKisiMiniEasterEgg,
+} from './logic/kisiMiniEasterEgg';
+import { parseEssentialAiTrigger } from './logic/essentialAi';
 import { evaluateTextExpression } from './logic/mathText';
 import { playCalcSound, playDetectiveLeadSound, SoundKind, triggerHaptic } from './utils/sound';
 import {
+  ANSWER_SWEEP_COLORS,
+  BLUEPRINT_ANSWER_SWEEP_COLORS,
+  THEME_SWEEP_COLORS_TO_DARK,
+  THEME_SWEEP_COLORS_TO_LIGHT,
   getMaterialSoundProfile,
   getSkinSoundProfile,
   parseLaunchMode,
+  resolveEffectiveColorMode,
+  resolveToggleColorModePatch,
 } from './logic/themeEffects';
+import { SPRING_SCREEN } from './logic/motionPhysics';
 import { readNativeLauncherIcon, syncAppIconAndManifest } from './utils/appShortcuts';
 import {
   applyNativeSystemBarVisibility,
@@ -62,6 +77,7 @@ import { SciDrawerTab } from './components/ExpressionInputBar';
 import { ConverterView } from './components/ConverterView';
 import { DetectiveCaseModal, DetectiveUnlockOverlay } from './components/DetectiveCaseModal';
 import { DunesdayModalView, DunesdayShowcaseModal } from './components/DunesdayShowcaseModal';
+import { ThemeLaunchSplash } from './components/ReckoningAndMirageScenes';
 import { HistorySheet } from './components/HistorySheet';
 import { SettingsSheet } from './components/SettingsSheet';
 import { SkinStoreView } from './components/SkinStoreView';
@@ -69,6 +85,7 @@ import { QuickTileOverlay } from './components/WidgetsAndRateModals';
 import { UpdateNotifierModal } from './components/UpdateNotifierModal';
 import { ExportCardModal } from './components/ExportCardModal';
 import { CreatorEasterEggModal } from './components/CreatorEasterEggModal';
+import { EssentialAiModal } from './components/EssentialAiModal';
 import { AcademicExportPayload } from './utils/exportCard';
 import {
   UpdateCheckResult,
@@ -109,6 +126,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   hapticFeedback: true,
   hapticIntensity: 100,
   liteEffectsMode: false,
+  liquidGlass: true,
   angleUnit: 'DEG',
   unlockedItems: [],
   themeWallpapers: { ...DEFAULT_THEME_WALLPAPERS },
@@ -232,10 +250,17 @@ export default function App() {
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [easterEggOpen, setEasterEggOpen] = useState(false);
+  const [essentialAiOpen, setEssentialAiOpen] = useState(false);
+  const [pendingEssentialAiPrompt, setPendingEssentialAiPrompt] = useState<string | null>(null);
   const [caseFileOpen, setCaseFileOpen] = useState(false);
   const [detectiveBanner, setDetectiveBanner] = useState<DetectiveBanner | null>(null);
   const [detectivePill, setDetectivePill] = useState<string | null>(null);
   const [detectiveUnlockActive, setDetectiveUnlockActive] = useState(false);
+  const [kisiMiniResult, setKisiMiniResult] = useState<KisiMiniEasterEggResult | null>(null);
+  const kisiMiniTrackerRef = useRef<KisiMiniScoldTracker | null>(null);
+  if (!kisiMiniTrackerRef.current) {
+    kisiMiniTrackerRef.current = new KisiMiniScoldTracker();
+  }
   const [textExpr, setTextExpr] = useState('');
   const [textCommitted, setTextCommitted] = useState(false);
   const [savedVariables, setSavedVariables] = useState<Record<string, number>>({});
@@ -248,6 +273,8 @@ export default function App() {
   calcStateRef.current = calcState;
   const detectiveRef = useRef(detective);
   detectiveRef.current = detective;
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
 
   const [showLaunchIntro, setShowLaunchIntro] = useState<boolean>(() => {
     if (initialLaunchMode?.autostart) {
@@ -255,6 +282,7 @@ export default function App() {
     }
     return settings.launchAnimation;
   });
+  const [launchIntroFromOpaque, setLaunchIntroFromOpaque] = useState<boolean>(true);
 
   const toastTimerRef = useRef<number | null>(null);
   const detectivePillTimerRef = useRef<number | null>(null);
@@ -302,8 +330,11 @@ export default function App() {
         ? 'Custom Color'
         : deviceWallpaper.label;
 
-  const systemColorMode: 'light' | 'dark' =
-    settings.syncSystemColorMode && systemPrefersDark ? 'dark' : 'light';
+  const systemColorMode: 'light' | 'dark' = resolveEffectiveColorMode(
+    settings.colorModeOverride,
+    settings.syncSystemColorMode,
+    systemPrefersDark,
+  );
 
   const dynaprintSkin = useMemo(
     () => buildDynaprintSkin(effectiveWallpaperSeed, systemColorMode),
@@ -315,6 +346,8 @@ export default function App() {
     effectiveSkinId === 'dynaprint'
       ? dynaprintSkin
       : ALL_SKINS[effectiveSkinId] || dynaprintSkin;
+  const skinRef = useRef(skin);
+  skinRef.current = skin;
   const activeSoundProfile =
     previewSkinId === 'vice6'
       ? 'vice6'
@@ -336,18 +369,49 @@ export default function App() {
     }
   }, []);
 
-  // Dynamically sync Favicon, iOS Apple Touch Icon, theme-color, and Manifest whenever appIcon or skin changes
+  // Idle-warm WebGL wave shaders after initial launch splash finishes so boot frames never stutter
   useEffect(() => {
-    void syncAppIconAndManifest(settings.appIcon, skin);
-  }, [settings.appIcon, skin]);
+    if (settingsRef.current.liteEffectsMode) return;
+    let stopWarm: (() => void) | undefined;
+    const t = window.setTimeout(() => {
+      const eqBtn = document.querySelector('[data-testid="keypad-equals-btn"]') ?? undefined;
+      stopWarm = warmSweep(eqBtn, 'center');
+    }, 950);
+    return () => {
+      window.clearTimeout(t);
+      stopWarm?.();
+    };
+  }, []);
 
-  // Keep root document background synced so edge-to-edge bars & swipe peeks never flash white
+  // Dynamically sync Favicon, iOS Apple Touch Icon, theme-color, and Manifest outside active sweep transitions
+  useEffect(() => {
+    let cancelled = false;
+    let innerTimer: number | undefined;
+    const runSync = () => {
+      if (cancelled) return;
+      if (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-sweep')) {
+        innerTimer = window.setTimeout(runSync, 240);
+        return;
+      }
+      void syncAppIconAndManifest(settings.appIcon, skinRef.current);
+    };
+    const timer = window.setTimeout(runSync, 320);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      if (innerTimer !== undefined) window.clearTimeout(innerTimer);
+    };
+  }, [settings.appIcon, settings.skin, systemColorMode, settings.wallpaperSeedColor]);
+
+  // Keep root document background and theme attribute synced so edge-to-edge bars & controls match
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.style.backgroundColor = skin.canvasBg;
       document.body.style.backgroundColor = skin.canvasBg;
+      document.documentElement.setAttribute('data-theme', skin.isDark ? 'dark' : 'light');
+      document.documentElement.classList.toggle('dark', skin.isDark);
     }
-  }, [skin.canvasBg]);
+  }, [skin.canvasBg, skin.isDark]);
 
   // Sticky-immersive fullscreen on mobile/Android APKs: hides status & nav bars until swiped from bottom
   useEffect(() => {
@@ -417,9 +481,10 @@ export default function App() {
   // Dismiss launch intro automatically
   useEffect(() => {
     if (!showLaunchIntro) return;
-    const t = window.setTimeout(() => setShowLaunchIntro(false), 680);
+    const delayMs = launchIntroFromOpaque ? 890 : 930;
+    const t = window.setTimeout(() => setShowLaunchIntro(false), delayMs);
     return () => window.clearTimeout(t);
-  }, [showLaunchIntro]);
+  }, [showLaunchIntro, launchIntroFromOpaque]);
 
   // Collapse scientific drawer if disabled in settings
   useEffect(() => {
@@ -614,31 +679,144 @@ export default function App() {
       const themeSound = getSkinSoundProfile(skinId);
       setPreviewSkinId(null);
       setPreviewWallpaperId(null);
-      setSettings((s) => ({
-        ...s,
-        skin: skinId,
-        soundProfile:
-          themeSound ??
-          (s.soundProfile === 'reckoning' ||
-          s.soundProfile === 'mirage' ||
-          s.soundProfile === 'vice6'
-            ? getMaterialSoundProfile(s.material)
-            : s.soundProfile),
-        unlockedItems: s.unlockedItems.includes(skinId)
-          ? s.unlockedItems
-          : [...s.unlockedItems, skinId],
-        themeWallpapers:
-          wallpaperId !== undefined && wallpaperId !== null
-            ? { ...(s.themeWallpapers ?? {}), [skinId]: wallpaperId }
-            : s.themeWallpapers,
-      }));
+      setSettings((s) => {
+        const picked = ALL_SKINS[skinId];
+        return {
+          ...s,
+          skin: skinId,
+          ...(skinId !== 'dynaprint' && picked
+            ? {
+                colorModeOverride: picked.isDark ? 'dark' : 'light',
+                ...(picked.isDark ? { lastDarkSkin: skinId } : { lastLightSkin: skinId }),
+              }
+            : {}),
+          soundProfile:
+            themeSound ??
+            (s.soundProfile === 'reckoning' ||
+            s.soundProfile === 'mirage' ||
+            s.soundProfile === 'vice6'
+              ? getMaterialSoundProfile(s.material)
+              : s.soundProfile),
+          unlockedItems: s.unlockedItems.includes(skinId)
+            ? s.unlockedItems
+            : [...s.unlockedItems, skinId],
+          themeWallpapers:
+            wallpaperId !== undefined && wallpaperId !== null
+              ? { ...(s.themeWallpapers ?? {}), [skinId]: wallpaperId }
+              : s.themeWallpapers,
+        };
+      });
       if (replayIntro && settings.launchAnimation) {
+        setLaunchIntroFromOpaque(false);
         setShowLaunchIntro(true);
       }
       const skinLabel = skinId === 'dynaprint' ? dynaprintSkin.name : ALL_SKINS[skinId].name;
       showToast(`APPLIED ${skinLabel} THEME`);
     },
     [dynaprintSkin.name, settings.launchAnimation, showToast],
+  );
+
+  const handleToggleColorMode = useCallback(
+    (triggerEl?: Element | null) => {
+      feedback('toggle');
+      const curSettings = settingsRef.current;
+      const curSkin = skinRef.current;
+      const patch = resolveToggleColorModePatch({
+        currentSkin: curSkin.id,
+        isCurrentlyDark: curSkin.isDark,
+        lastLightSkin: curSettings.lastLightSkin,
+        lastDarkSkin: curSettings.lastDarkSkin,
+        newsprintUnlocked: detectiveRef.current.newsprintUnlocked,
+        isSkinDark: (id) => Boolean(ALL_SKINS[id]?.isDark),
+      });
+
+      const nextSkinTheme =
+        patch.skin === 'dynaprint'
+          ? buildDynaprintSkin(effectiveWallpaperSeed, patch.colorModeOverride)
+          : ALL_SKINS[patch.skin] || buildDynaprintSkin(effectiveWallpaperSeed, patch.colorModeOverride);
+      const nextSoundProfile = getSkinSoundProfile(patch.skin);
+
+      const commitThemeChange = () => {
+        flushSync(() => {
+          setPreviewSkinId(null);
+          setPreviewWallpaperId(null);
+          setSettings((s) => ({
+            ...s,
+            skin: patch.skin,
+            colorModeOverride: patch.colorModeOverride,
+            ...(patch.lastLightSkin ? { lastLightSkin: patch.lastLightSkin } : {}),
+            ...(patch.lastDarkSkin ? { lastDarkSkin: patch.lastDarkSkin } : {}),
+            ...(nextSoundProfile
+              ? { soundProfile: nextSoundProfile }
+              : s.soundProfile === 'reckoning' ||
+                  s.soundProfile === 'mirage' ||
+                  s.soundProfile === 'vice6'
+                ? { soundProfile: getMaterialSoundProfile(s.material) }
+                : {}),
+          }));
+        });
+        if (typeof document !== 'undefined') {
+          document.documentElement.style.backgroundColor = nextSkinTheme.canvasBg;
+          document.body.style.backgroundColor = nextSkinTheme.canvasBg;
+          document.documentElement.setAttribute(
+            'data-theme',
+            nextSkinTheme.isDark ? 'dark' : 'light',
+          );
+          document.documentElement.classList.toggle('dark', nextSkinTheme.isDark);
+        }
+      };
+
+      const sweepColors = nextSkinTheme.isDark
+        ? THEME_SWEEP_COLORS_TO_DARK
+        : THEME_SWEEP_COLORS_TO_LIGHT;
+
+      const anchorEl = triggerEl instanceof Element ? triggerEl : null;
+      const toDark = nextSkinTheme.isDark;
+      const played =
+        !curSettings.liteEffectsMode && anchorEl
+          ? sweepPage({
+              ...sweepFrom(anchorEl, 'center'),
+              keep: undefined,
+              under: null,
+              surface: 'dark',
+              colors: sweepColors,
+              tune: {
+                gather: 0,
+                snap: 0,
+                letGo: 200,
+                wave: {
+                  anticipation: 0.03,
+                  travel: 0.94,
+                  easeX1: 0.22,
+                  easeY1: 0.68,
+                  easeX2: 0.34,
+                  easeY2: 1,
+                  rimFade: 0.82,
+                  hairlineLinger: 0.14,
+                  hairlineFade: 0.64,
+                  particleLife: 0.88,
+                  particleCount: 42,
+                  strength: toDark ? 0.85 : 0.72,
+                  rimStrength: toDark ? 0.72 : 0.56,
+                  hairlineOpacity: toDark ? 0.78 : 0.62,
+                  blur: toDark ? 10 : 7,
+                  blurAhead: toDark ? 44 : 32,
+                  blurBehind: toDark ? 68 : 48,
+                  amplitude: 18,
+                  lensWidth: 82,
+                  swell: 12,
+                },
+              },
+              work: Promise.resolve(),
+              change: commitThemeChange,
+            })
+          : false;
+
+      if (!played) {
+        commitThemeChange();
+      }
+    },
+    [effectiveWallpaperSeed, feedback],
   );
 
   const handleSyncDeviceWallpaper = useCallback(() => {
@@ -713,6 +891,7 @@ export default function App() {
     (d: string) => {
       feedback('digit');
       setDetectiveBanner(null);
+      setKisiMiniResult(null);
       const prev = calcStateRef.current;
       const isFreshEntry =
         prev.justEvaluated ||
@@ -731,6 +910,7 @@ export default function App() {
     (op: string) => {
       feedback('operator');
       setDetectiveBanner(null);
+      setKisiMiniResult(null);
       setCalcState((prev) => inputOperator(prev, op));
     },
     [feedback],
@@ -739,24 +919,28 @@ export default function App() {
   const handlePercent = useCallback(() => {
     feedback('operator');
     setDetectiveBanner(null);
+    setKisiMiniResult(null);
     setCalcState((prev) => inputPercent(prev));
   }, [feedback]);
 
   const handleToggleSign = useCallback(() => {
     feedback('operator');
     setDetectiveBanner(null);
+    setKisiMiniResult(null);
     setCalcState((prev) => inputToggleSign(prev));
   }, [feedback]);
 
   const handleBackspace = useCallback(() => {
     feedback('digit');
     setDetectiveBanner(null);
+    setKisiMiniResult(null);
     setCalcState((prev) => inputBackspace(prev));
   }, [feedback]);
 
   const handleClear = useCallback(() => {
     feedback('clear');
     setDetectiveBanner(null);
+    setKisiMiniResult(null);
     const prev = calcStateRef.current;
     const hadContent =
       prev.tokens.length > 0 ||
@@ -784,6 +968,7 @@ export default function App() {
   const handleTextExprChange = useCallback(
     (next: string) => {
       setDetectiveBanner(null);
+      setKisiMiniResult(null);
       setTextExpr(next);
       setTextCommitted(false);
       if (pendingTextAnswer !== null) {
@@ -796,6 +981,7 @@ export default function App() {
 
   const handleTextExprClear = useCallback(() => {
     setDetectiveBanner(null);
+    setKisiMiniResult(null);
     setTextExpr('');
     setTextCommitted(false);
     if (pendingTextAnswer !== null) {
@@ -828,57 +1014,100 @@ export default function App() {
     return next;
   }, [savedVariables, evalAnsSource]);
 
-  const handleTextExprSubmit = useCallback(() => {
-    const trimmed = textExpr.trim();
-    if (!trimmed) return;
-    setTextCommitted(true);
-    const res = evaluateTextExpression(trimmed, settings.angleUnit, evalEnv, solveTargetVar);
-    const detRes = evaluateDetectiveTextAction(
-      detectiveRef.current,
-      trimmed,
-      settings.angleUnit,
-      res.numericValue ?? null,
-      res.displayText,
-    );
-    if (res.ok) {
-      const isEasterEgg2574 = trimmed === '2574';
-      feedback(isEasterEgg2574 ? 'secret' : 'equals');
-      if (isEasterEgg2574) {
-        setEasterEggOpen(true);
-      }
-      setEvaluateTick((t) => t + 1);
-      if (Object.keys(res.newlyDefinedVariables).length > 0) {
-        setSavedVariables((prev) => ({ ...prev, ...res.newlyDefinedVariables }));
-      }
-      const cleanDisp = res.displayText.replace(/,/g, '').trim();
-      const singleEq = cleanDisp.match(/^[A-Za-zπθφτ][A-Za-z0-9_]*\s*=\s*(-?\d+(?:\.\d+)?)$/);
-      if (/^-?\d+(?:\.\d+)?$/.test(cleanDisp)) {
-        setPendingTextAnswer(cleanDisp);
-      } else if (singleEq) {
-        setPendingTextAnswer(singleEq[1]);
-      }
-      setHistory((h) => [
-        {
-          id: `text-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          expression: trimmed,
-          result: res.displayText,
-          timestamp: Date.now(),
-        },
-        ...h,
-      ]);
-      if (!applyDetectiveResult(detRes)) {
-        setDetectiveBanner(null);
-      }
-    } else {
-      if (applyDetectiveResult(detRes)) {
-        setEvaluateTick((t) => t + 1);
+  const handleTextExprSubmit = useCallback(
+    (triggerEl?: Element | null, opts?: { skipSweep?: boolean; noFlush?: boolean }) => {
+      const trimmed = textExpr.trim();
+      if (!trimmed) return;
+      const aiTrigger = parseEssentialAiTrigger(trimmed);
+      const res = evaluateTextExpression(trimmed, settings.angleUnit, evalEnv, solveTargetVar);
+      const kisiMiniRes = aiTrigger.triggered
+        ? { matched: false, target: null, sentiment: null, headline: '', subtitle: '', badge: '' }
+        : evaluateKisiMiniEasterEgg(trimmed, res.ok, kisiMiniTrackerRef.current!);
+      const detRes = evaluateDetectiveTextAction(
+        detectiveRef.current,
+        trimmed,
+        settings.angleUnit,
+        res.numericValue ?? null,
+        res.displayText,
+      );
+
+      const applyEvalState = () => {
+        if (aiTrigger.triggered) {
+          setDetectiveBanner(null);
+          setKisiMiniResult(null);
+          setTextExpr('');
+          setTextCommitted(false);
+          feedback('secret');
+          triggerHaptic(settings.hapticFeedback, settings.hapticIntensity, true);
+          if (aiTrigger.initialPrompt) {
+            setPendingEssentialAiPrompt(aiTrigger.initialPrompt);
+          }
+          setEssentialAiOpen(true);
+          showToast('ESSENTIALAI UNLOCKED');
+          return;
+        }
+
+        setTextCommitted(true);
+        if (kisiMiniRes.matched) {
+          setDetectiveBanner(null);
+          setKisiMiniResult(kisiMiniRes);
+          feedback(kisiMiniRes.sentiment === 'positive' ? 'secret' : 'toggle');
+          if (kisiMiniRes.sentiment === 'negative') {
+            triggerHaptic(settings.hapticFeedback, settings.hapticIntensity, true);
+          }
+          setEvaluateTick((t) => t + 1);
+          return;
+        }
+        setKisiMiniResult(null);
+
+        if (res.ok) {
+          const isEasterEgg2574 = trimmed === '2574';
+          feedback(isEasterEgg2574 ? 'secret' : 'equals');
+          if (isEasterEgg2574) {
+            setEasterEggOpen(true);
+          }
+          setEvaluateTick((t) => t + 1);
+          if (Object.keys(res.newlyDefinedVariables).length > 0) {
+            setSavedVariables((prev) => ({ ...prev, ...res.newlyDefinedVariables }));
+          }
+          const cleanDisp = res.displayText.replace(/,/g, '').trim();
+          const singleEq = cleanDisp.match(/^[A-Za-zπθφτ][A-Za-z0-9_]*\s*=\s*(-?\d+(?:\.\d+)?)$/);
+          if (/^-?\d+(?:\.\d+)?$/.test(cleanDisp)) {
+            setPendingTextAnswer(cleanDisp);
+          } else if (singleEq) {
+            setPendingTextAnswer(singleEq[1]);
+          }
+          setHistory((h) => [
+            {
+              id: `text-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              expression: trimmed,
+              result: res.displayText,
+              timestamp: Date.now(),
+            },
+            ...h,
+          ]);
+          if (!applyDetectiveResult(detRes)) {
+            setDetectiveBanner(null);
+          }
+        } else {
+          if (applyDetectiveResult(detRes)) {
+            setEvaluateTick((t) => t + 1);
+          } else {
+            setDetectiveBanner(null);
+            feedback('operator');
+            showToast(res.error?.toUpperCase() || 'CHECK EXPRESSION SYNTAX');
+          }
+        }
+      };
+
+      if (opts?.noFlush) {
+        applyEvalState();
       } else {
-        setDetectiveBanner(null);
-        feedback('operator');
-        showToast(res.error?.toUpperCase() || 'CHECK EXPRESSION SYNTAX');
+        flushSync(applyEvalState);
       }
-    }
-  }, [textExpr, settings.angleUnit, evalEnv, solveTargetVar, feedback, showToast, applyDetectiveResult]);
+    },
+    [textExpr, settings.angleUnit, settings.hapticFeedback, settings.hapticIntensity, evalEnv, solveTargetVar, feedback, showToast, applyDetectiveResult],
+  );
 
   const handleLatexConverted = useCallback(
     (converted: string) => {
@@ -891,53 +1120,60 @@ export default function App() {
     [showToast],
   );
 
-  const handleEquals = useCallback(() => {
-    const prev = calcStateRef.current;
-    const exprTokens = prev.justEvaluated
-      ? prev.committedTokens
-      : [...prev.tokens, ...(prev.currentInput ? [prev.currentInput] : [])];
-    const rawNumeric = exprTokens.length > 0 ? evaluateTokens(exprTokens, settings.angleUnit) : null;
-    const detRes = evaluateDetectiveKeypadAction(
-      detectiveRef.current,
-      exprTokens,
-      settings.angleUnit,
-      rawNumeric,
-    );
+  const handleEquals = useCallback(
+    (_triggerEl?: Element | null) => {
+      const prev = calcStateRef.current;
+      const exprTokens = prev.justEvaluated
+        ? prev.committedTokens
+        : [...prev.tokens, ...(prev.currentInput ? [prev.currentInput] : [])];
+      const rawNumeric = exprTokens.length > 0 ? evaluateTokens(exprTokens, settings.angleUnit) : null;
+      const detRes = evaluateDetectiveKeypadAction(
+        detectiveRef.current,
+        exprTokens,
+        settings.angleUnit,
+        rawNumeric,
+      );
 
-    const isEasterEgg2574 =
-      prev.tokens.length === 0 &&
-      (prev.currentInput === '2574' || (prev.justEvaluated && prev.evaluatedResult === '2574'));
-    feedback(isEasterEgg2574 ? 'secret' : 'equals');
-    if (isEasterEgg2574) {
-      setEasterEggOpen(true);
-    }
-    const { nextState, historyEntry } = evaluateEquals(prev, settings.angleUnit, solveTargetVar);
-    if (nextState !== prev) {
-      setCalcState(nextState);
-      setActiveTextAnswer(null);
-      setPendingTextAnswer(null);
-      setEvaluateTick((t) => t + 1);
-      if (historyEntry) {
-        setHistory((h) => [
-          {
-            id: `calc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            expression: historyEntry.expression,
-            result: historyEntry.result,
-            timestamp: Date.now(),
-          },
-          ...h,
-        ]);
+      const isEasterEgg2574 =
+        prev.tokens.length === 0 &&
+        (prev.currentInput === '2574' || (prev.justEvaluated && prev.evaluatedResult === '2574'));
+      feedback(isEasterEgg2574 ? 'secret' : 'equals');
+
+      const { nextState, historyEntry } = evaluateEquals(prev, settings.angleUnit, solveTargetVar);
+      const didChange = nextState !== prev;
+
+      if (isEasterEgg2574) {
+        setEasterEggOpen(true);
       }
-    }
-    if (!applyDetectiveResult(detRes)) {
-      setDetectiveBanner(null);
-    }
-  }, [feedback, settings.angleUnit, solveTargetVar, applyDetectiveResult]);
+      if (didChange) {
+        setCalcState(nextState);
+        setActiveTextAnswer(null);
+        setPendingTextAnswer(null);
+        setEvaluateTick((t) => t + 1);
+        if (historyEntry) {
+          setHistory((h) => [
+            {
+              id: `calc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              expression: historyEntry.expression,
+              result: historyEntry.result,
+              timestamp: Date.now(),
+            },
+            ...h,
+          ]);
+        }
+      }
+      if (!applyDetectiveResult(detRes)) {
+        setDetectiveBanner(null);
+      }
+    },
+    [feedback, settings.angleUnit, solveTargetVar, applyDetectiveResult],
+  );
 
   const handleScientific = useCallback(
     (key: string) => {
       feedback('operator');
       setDetectiveBanner(null);
+      setKisiMiniResult(null);
       setCalcState((prev) => inputScientific(prev, key));
     },
     [feedback],
@@ -947,6 +1183,7 @@ export default function App() {
     (symbol: string) => {
       feedback('operator');
       setDetectiveBanner(null);
+      setKisiMiniResult(null);
       const prev = calcStateRef.current;
       const isFresh = prev.justEvaluated || prev.error !== null;
       setCalcState((curr) => inputVariableOrConstant(curr, symbol));
@@ -1049,6 +1286,7 @@ export default function App() {
         updateModalOpen ||
         exportOpen ||
         easterEggOpen ||
+        essentialAiOpen ||
         caseFileOpen
       ) {
         return;
@@ -1102,6 +1340,7 @@ export default function App() {
     updateModalOpen,
     exportOpen,
     easterEggOpen,
+    essentialAiOpen,
     caseFileOpen,
     handleDigit,
     handleOperator,
@@ -1150,8 +1389,9 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+    <LiquidGlassProvider disabled={!settings.liquidGlass}>
     <main
-      className={`fixed inset-0 w-full h-full flex items-center justify-center transition-colors duration-200 overflow-hidden ${
+      className={`fixed inset-0 w-full h-full flex items-center justify-center overflow-hidden ${
         isMobileApk ? '' : 'md:static md:inset-auto md:h-dvh'
       }`}
       style={{ backgroundColor: isMobileApk ? skin.canvasBg : skin.studioBg }}
@@ -1168,8 +1408,18 @@ export default function App() {
           borderColor: skin.isDark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.08)',
         }}
       >
-        <div
-          className="h-full w-full"
+        <motion.div
+          className="h-full w-full will-change-[transform,opacity]"
+          animate={
+            settings.liteEffectsMode
+              ? { scale: 1, x: 0, opacity: 1 }
+              : activeScreen !== 'calculator'
+                ? { scale: 0.945, x: -24, opacity: 0.68 }
+                : historyOpen || settingsOpen
+                  ? { scale: 0.972, x: 0, opacity: 0.88 }
+                  : { scale: 1, x: 0, opacity: 1 }
+          }
+          transition={settings.liteEffectsMode ? { duration: 0.12 } : SPRING_SCREEN}
           aria-hidden={activeScreen !== 'calculator' || historyOpen || settingsOpen}
         >
           <CalculatorView
@@ -1178,6 +1428,7 @@ export default function App() {
             settings={settings}
             tips={tips}
             showLaunchIntro={showLaunchIntro}
+            launchIntroFromOpaque={launchIntroFromOpaque}
             sciOpen={sciOpen}
             sciTab={sciTab}
             varsOpen={varsOpen}
@@ -1275,62 +1526,65 @@ export default function App() {
               feedback('toggle');
               setCaseFileOpen(true);
             }}
+            kisiMiniResult={kisiMiniResult}
+            onDismissKisiMini={() => {
+              feedback('toggle');
+              setKisiMiniResult(null);
+            }}
           />
-        </div>
+        </motion.div>
 
         {/* Full-screen Converter Overlay */}
         <AnimatePresence>
           {activeScreen === 'converter' && (
-            <div className="absolute inset-0 z-30">
-              <ConverterView
-                skin={skin}
-                settings={settings}
-                lastAnswer={lastAnswer}
-                onBack={() => {
-                  feedback('toggle');
-                  setActiveScreen('calculator');
-                }}
-                onCopy={handleCopyAnswer}
-                onPlaySound={(k) => feedback(k)}
-              />
-            </div>
+            <ConverterView
+              key="converter"
+              skin={skin}
+              settings={settings}
+              lastAnswer={lastAnswer}
+              onBack={() => {
+                feedback('toggle');
+                setActiveScreen('calculator');
+              }}
+              onCopy={handleCopyAnswer}
+              onPlaySound={(k) => feedback(k)}
+            />
           )}
         </AnimatePresence>
 
         {/* Full-screen Skin Store Overlay */}
         <AnimatePresence>
           {activeScreen === 'store' && (
-            <div className="absolute inset-0 z-50">
-              <SkinStoreView
-                skin={skin}
-                settings={settings}
-                dynaprintSkin={dynaprintSkin}
-                wallpaperSeedColor={effectiveWallpaperSeed}
-                wallpaperSourceLabel={wallpaperSourceLabel}
-                onSyncDeviceWallpaper={handleSyncDeviceWallpaper}
-                onSampleWallpaperFile={handleSampleWallpaperFile}
-                onPickCustomWallpaperColor={handlePickCustomWallpaperColor}
-                onBack={() => {
-                  feedback('toggle');
-                  setActiveScreen('calculator');
-                }}
-                onOpenDunesday={(view) => {
-                  feedback('toggle');
-                  setDunesdayView(view);
-                  setDunesdayOpen(true);
-                }}
-                onUnlockAndApplySkin={(skinId: SkinId, wallpaperId?: string) => {
-                  feedback('equals');
-                  applySkinWithThemeAudio(skinId, true, wallpaperId);
-                }}
-                onSelectThemeWallpaper={handleSelectThemeWallpaper}
-                newsprintUnlocked={detective.newsprintUnlocked}
-                onOpenDetectiveCase={() => {
-                  feedback('toggle');
-                  setCaseFileOpen(true);
-                }}
-              />
-            </div>
+            <SkinStoreView
+              key="store"
+              skin={skin}
+              settings={settings}
+              dynaprintSkin={dynaprintSkin}
+              wallpaperSeedColor={effectiveWallpaperSeed}
+              wallpaperSourceLabel={wallpaperSourceLabel}
+              onSyncDeviceWallpaper={handleSyncDeviceWallpaper}
+              onSampleWallpaperFile={handleSampleWallpaperFile}
+              onPickCustomWallpaperColor={handlePickCustomWallpaperColor}
+              onBack={() => {
+                feedback('toggle');
+                setActiveScreen('calculator');
+              }}
+              onOpenDunesday={(view) => {
+                feedback('toggle');
+                setDunesdayView(view);
+                setDunesdayOpen(true);
+              }}
+              onUnlockAndApplySkin={(skinId: SkinId, wallpaperId?: string) => {
+                feedback('equals');
+                applySkinWithThemeAudio(skinId, true, wallpaperId);
+              }}
+              onSelectThemeWallpaper={handleSelectThemeWallpaper}
+              newsprintUnlocked={detective.newsprintUnlocked}
+              onOpenDetectiveCase={() => {
+                feedback('toggle');
+                setCaseFileOpen(true);
+              }}
+            />
           )}
         </AnimatePresence>
 
@@ -1385,6 +1639,7 @@ export default function App() {
             feedback('toggle');
             setCaseFileOpen(true);
           }}
+          onToggleColorMode={handleToggleColorMode}
           onSelectSkin={(skinId) => {
             feedback('toggle');
             applySkinWithThemeAudio(skinId, true);
@@ -1415,8 +1670,13 @@ export default function App() {
               applyDetectiveResult(detRes);
             }
             setSettings((s) => {
-              const next = { ...s, ...patch };
+              const next = {
+                ...s,
+                ...patch,
+                ...(patch.syncSystemColorMode === true ? { colorModeOverride: null } : {}),
+              };
               if (patch.launchAnimation === true) {
+                setLaunchIntroFromOpaque(false);
                 setShowLaunchIntro(true);
               }
               return next;
@@ -1528,6 +1788,15 @@ export default function App() {
           skin={skin}
           liteEffectsMode={settings.liteEffectsMode}
         />
+        <EssentialAiModal
+          open={essentialAiOpen}
+          onClose={() => setEssentialAiOpen(false)}
+          skin={skin}
+          liteEffectsMode={settings.liteEffectsMode}
+          pendingInitialPrompt={pendingEssentialAiPrompt}
+          onConsumedInitialPrompt={() => setPendingEssentialAiPrompt(null)}
+          onFeedback={(k) => feedback(k)}
+        />
         <DetectiveCaseModal
           open={caseFileOpen}
           onClose={() => setCaseFileOpen(false)}
@@ -1546,6 +1815,13 @@ export default function App() {
           active={detectiveUnlockActive}
           liteEffectsMode={settings.liteEffectsMode}
         />
+
+        {/* Theme-Specific Full-Viewport Launch Intro Overlay */}
+        <AnimatePresence>
+          {showLaunchIntro && (
+            <ThemeLaunchSplash skin={skin} fromOpaque={launchIntroFromOpaque} />
+          )}
+        </AnimatePresence>
 
         {/* Bottom Snackbar Toast */}
         <AnimatePresence>
@@ -1569,6 +1845,7 @@ export default function App() {
         </AnimatePresence>
       </div>
     </main>
+    </LiquidGlassProvider>
     </MotionConfig>
   );
 }

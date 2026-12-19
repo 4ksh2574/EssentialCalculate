@@ -16,6 +16,7 @@ import {
 import { ALL_SKINS, DEFAULT_THEME_WALLPAPERS, THEME_WALLPAPERS, getThemeWallpaper } from '../data/skins';
 import { SkinId } from '../types/calculator';
 import { playCalcSound, SoundKind, triggerHaptic } from '../utils/sound';
+import { GlassButton } from '@/components/liquid-glass';
 import {
   MirageSandwormArt,
   ReckoningMaskArt,
@@ -135,26 +136,28 @@ export const DunesdayShowcaseModal: React.FC<DunesdayShowcaseModalProps> = ({
           {/* Top Navigation Row */}
           <div className="flex items-center justify-between mb-1">
             {view === 'reckoning' || view === 'mirage' ? (
-              <button
-                type="button"
+              <GlassButton
+                size="sm"
+                material="clear"
+                tint={0.22}
+                icon={<ArrowLeft className="w-4 h-4 text-white/85" />}
                 onClick={() => onChangeView('hub')}
                 aria-label="Back to Dunesday hub"
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/15 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
-              >
-                <ArrowLeft className="w-4 h-4 text-white/80" />
-              </button>
+                className="!size-9 bg-white/10 hover:bg-white/15 text-white/85"
+              />
             ) : (
               <span />
             )}
 
-            <button
-              type="button"
+            <GlassButton
+              size="sm"
+              material="clear"
+              tint={0.22}
+              icon={<X className="w-4 h-4 text-white/85" />}
               onClick={onClose}
               aria-label="Close theme showcase"
-              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/15 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
-            >
-              <X className="w-4 h-4 text-white/80" />
-            </button>
+              className="!size-9 bg-white/10 hover:bg-white/15 text-white/85"
+            />
           </div>
 
           {view === 'hub' ? (
@@ -231,16 +234,17 @@ export const DunesdayShowcaseModal: React.FC<DunesdayShowcaseModalProps> = ({
                 </button>
               </div>
 
-              <button
-                type="button"
+              <GlassButton
+                size="lg"
+                material="tinted"
                 onClick={() => {
                   playCalcSound(soundEnabled, Math.max(soundVolume, 45), 'reckoning', 'equals');
                   onEnableBoth();
                 }}
-                className="w-full py-3.5 rounded-full font-condensed text-[15px] font-bold tracking-wider uppercase bg-[#3CE87A] text-[#051B0D] shadow-lg cursor-pointer active:scale-[0.98] transition-transform"
+                className="w-full !h-12 font-condensed text-[15px] font-bold tracking-wider uppercase bg-[#3CE87A] text-[#051B0D] shadow-lg"
               >
                 ENABLE BOTH THEMES
-              </button>
+              </GlassButton>
             </div>
           ) : (
             /* ================= VICE VI / RECKONING / MIRAGE DETAIL SHOWCASE ================= */
@@ -488,47 +492,56 @@ export const DunesdayShowcaseModal: React.FC<DunesdayShowcaseModalProps> = ({
 
               {/* Interactive Sound & Haptic Audition & Live Preview */}
               <div className="grid grid-cols-2 gap-2.5 w-full mb-2.5">
-                <motion.button
+                <motion.div
                   key={keyPressPulse}
-                  type="button"
-                  onClick={handlePressTestKey}
                   initial={keyPressPulse > 0 ? { scale: 0.96 } : false}
                   animate={{ scale: 1 }}
                   transition={{ duration: 0.16 }}
-                  className="py-3 rounded-full border font-condensed text-[13px] font-bold tracking-[0.12em] uppercase cursor-pointer active:scale-[0.98] transition-colors"
-                  style={{
-                    borderColor: accent,
-                    color: accent,
-                    backgroundColor: `${accent}18`,
-                  }}
+                  className="w-full"
                 >
-                  SOUND TEST
-                </motion.button>
+                  <GlassButton
+                    size="md"
+                    material="clear"
+                    tint={0.22}
+                    onClick={handlePressTestKey}
+                    className="w-full !h-11 font-condensed text-[13px] font-bold tracking-[0.12em] uppercase"
+                    style={{
+                      borderColor: accent,
+                      color: accent,
+                      backgroundColor: `${accent}18`,
+                    }}
+                  >
+                    SOUND TEST
+                  </GlassButton>
+                </motion.div>
 
-                <button
-                  type="button"
+                <GlassButton
+                  size="md"
+                  material="clear"
+                  tint={0.2}
+                  icon={<Eye className="w-3.5 h-3.5" style={{ color: accent }} />}
                   onClick={handleStartPreview}
-                  className="py-3 rounded-full font-condensed text-[13px] font-bold tracking-[0.12em] uppercase flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-transform"
+                  className="w-full !h-11 font-condensed text-[13px] font-bold tracking-[0.12em] uppercase"
                   style={{
                     backgroundColor: 'rgba(255,255,255,0.08)',
                     color: '#FFFFFF',
-                    border: '1px solid rgba(255,255,255,0.18)',
+                    borderColor: 'rgba(255,255,255,0.18)',
                   }}
                 >
-                  <Eye className="w-3.5 h-3.5" style={{ color: accent }} />
-                  <span>LIVE PREVIEW</span>
-                </button>
+                  LIVE PREVIEW
+                </GlassButton>
               </div>
 
               {/* Primary Apply CTA */}
-              <button
-                type="button"
+              <GlassButton
+                size="lg"
+                material="tinted"
                 onClick={() => {
                   playCalcSound(soundEnabled, Math.max(soundVolume, 45), profile, 'equals');
                   triggerHaptic(hapticEnabled, hapticIntensity, true);
                   onApplySkin(view, activeWallpaper?.id);
                 }}
-                className="w-full py-3.5 rounded-full font-condensed text-[16px] font-bold tracking-[0.12em] uppercase shadow-xl cursor-pointer active:scale-[0.98] transition-transform"
+                className="w-full !h-12 font-condensed text-[16px] font-bold tracking-[0.12em] uppercase shadow-xl"
                 style={{
                   backgroundColor: accent,
                   color: accentText,
@@ -536,7 +549,7 @@ export const DunesdayShowcaseModal: React.FC<DunesdayShowcaseModalProps> = ({
                 data-testid={`apply-theme-btn-${view}`}
               >
                 APPLY {isVice6 ? 'VICE VI' : isReckoning ? 'RECKONING' : 'MIRAGE'}
-              </button>
+              </GlassButton>
             </div>
           )}
         </motion.div>

@@ -1,7 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Field } from '@ui-sdk/react/field';
 import { AnimatePresence, motion } from 'motion/react';
-import { ClipboardPaste, CornerDownLeft, Sparkles, X } from 'lucide-react';
+import { ArrowUp, ClipboardPaste, CornerDownLeft, Sparkles, X } from 'lucide-react';
+import {
+  GlassActionButton,
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassInput,
+  GlassInputError,
+  followGlass,
+} from '@/components/liquid-glass';
 import { AngleUnit, SkinTheme } from '../types/calculator';
+import { SPRING_DRAWER } from '../logic/motionPhysics';
+import { parseEssentialAiTrigger } from '../logic/essentialAi';
+import { analyzeKisiMiniSentiment, detectKisiMiniTarget } from '../logic/kisiMiniEasterEgg';
 import { convertLatexToExpression, looksLikeLatex } from '../logic/latex';
 import {
   AutoSuggestionItem,
@@ -30,7 +43,7 @@ interface ExpressionInputBarProps {
   hasActiveTextExpr: boolean;
   value: string;
   onChange: (next: string) => void;
-  onSubmit: () => void;
+  onSubmit: (triggerEl?: Element | null, opts?: { skipSweep?: boolean; noFlush?: boolean }) => void;
   onClear: () => void;
   onLatexConverted: (converted: string) => void;
   onFeedback: (kind: 'digit' | 'operator' | 'toggle') => void;
@@ -61,6 +74,8 @@ const QUICK_MATH_KEYS = [
   { label: ';', insert: '; ' },
 ];
 
+const SOLVE_SWEEP_GREEN = ['#009646', '#35ba00', '#8ceb5a', '#c4ff78'] as const;
+
 export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
   open,
   activeTab,
@@ -82,9 +97,13 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const highlightRef = useRef<HTMLDivElement | null>(null);
+  const latexFieldRef = useRef<HTMLDivElement | null>(null);
+  const exprFieldRef = useRef<HTMLDivElement | null>(null);
 
   const [latexOpen, setLatexOpen] = useState(false);
   const [latexDraft, setLatexDraft] = useState('');
+  const [latexError, setLatexError] = useState(false);
+  const [exprError, setExprError] = useState(false);
 
   // Visual Fraction Builder State
   const [fracNum, setFracNum] = useState('3x + 1');
@@ -115,11 +134,109 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
   const [typingActive, setTypingActive] = useState(false);
   const typingTimerRef = useRef<number | null>(null);
 
+  const getSubmitAnchorEl = () =>
+    typeof document !== 'undefined'
+      ? document.querySelector(
+          '[data-testid="equation-solve-glass-btn"], [data-testid="text-expr-submit"], [data-testid="fraction-solve-glass-btn"], [data-testid="loop-solve-glass-btn"], [data-testid="integral-solve-glass-btn"], [data-testid="derivative-solve-glass-btn"]',
+        )
+      : null;
+
+  const renderSolveButton = (ariaLabel: string, testId?: string) => {
+    if (liteEffectsMode) {
+      return (
+        <GlassButton
+          size="sm"
+          material="tinted"
+          glassDisabled
+          onClick={(e) => onSubmit(e.currentTarget)}
+          aria-label={ariaLabel}
+          className="font-condensed text-[12px] font-bold tracking-wider uppercase shrink-0"
+          style={{ backgroundColor: skin.accent, color: skin.accentText }}
+          data-testid={testId}
+        >
+          Solve
+        </GlassButton>
+      );
+    }
+
+    const aiMatched = activeTab === 'equation' && parseEssentialAiTrigger(value).triggered;
+    const targetKind = activeTab === 'equation' && !aiMatched ? detectKisiMiniTarget(value) : null;
+    const sentimentKind = targetKind ? analyzeKisiMiniSentiment(value) : null;
+    const solveSweepColors = aiMatched
+      ? (['#4f46e5', '#6366f1', '#38bdf8', '#c7d2fe'] as const)
+      : sentimentKind === 'negative'
+        ? (['#dc2626', '#f97316', '#facc15', '#fef08a'] as const)
+        : sentimentKind === 'positive'
+          ? (['#ec4899', '#f472b6', '#fbbf24', '#fde68a'] as const)
+          : SOLVE_SWEEP_GREEN;
+
+    return (
+      <GlassActionButton
+        resetAfter={1200}
+        resetKey={`${activeTab}:${value}`}
+        size="sm"
+        material="tinted"
+        aria-label={ariaLabel}
+        className="bg-neutral-900 text-white data-[state=success]:bg-[#30d158] data-[state=success]:text-neutral-950 dark:bg-white dark:text-neutral-900 dark:data-[state=success]:bg-[#30d158] dark:data-[state=success]:text-neutral-950"
+        pendingLabel="Solving"
+        successLabel="Solved"
+        onAction={() => new Promise((done) => setTimeout(done, 40))}
+        icon={<ArrowUp strokeWidth={2.2} />}
+        sweep={{
+          from: 'center',
+          surface: 'dark',
+          colors: solveSweepColors,
+          tune: {
+            gather: 0,
+            snap: 0,
+            letGo: 180,
+            wave: {
+              anticipation: 0.03,
+              travel: 0.92,
+              easeX1: 0.22,
+              easeY1: 0.7,
+              easeX2: 0.34,
+              easeY2: 1,
+              rimFade: 0.78,
+              hairlineLinger: 0.14,
+              hairlineFade: 0.62,
+              particleLife: 0.85,
+              particleCount: 38,
+              strength: 0.74,
+              blur: 7,
+              blurAhead: 34,
+              blurBehind: 54,
+              amplitude: 16,
+              lensWidth: 76,
+              swell: 11,
+            },
+          },
+          change: () => onSubmit(undefined, { skipSweep: true, noFlush: true }),
+        }}
+        data-testid={testId}
+      >
+        Solve
+      </GlassActionButton>
+    );
+  };
+
   useEffect(() => {
     return () => {
       if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!latexError) return;
+    const t = window.setTimeout(() => setLatexError(false), 2000);
+    return () => window.clearTimeout(t);
+  }, [latexError]);
+
+  useEffect(() => {
+    if (!exprError) return;
+    const t = window.setTimeout(() => setExprError(false), 2000);
+    return () => window.clearTimeout(t);
+  }, [exprError]);
 
   const triggerTypingGlow = () => {
     setTypeTick((t) => t + 1);
@@ -293,9 +410,11 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
   const applyLatexString = (rawLatex: string) => {
     const trimmed = rawLatex.trim();
     if (!trimmed) {
+      setLatexError(true);
       onLatexConverted('');
       return;
     }
+    setLatexError(false);
     const converted = looksLikeLatex(trimmed) ? convertLatexToExpression(trimmed) : trimmed;
     onChange(converted);
     onTabChange('equation');
@@ -353,7 +472,7 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
         return { color: skin.isDark ? '#7DD3FC' : '#0369A1', fontWeight: 600 };
       case 'variable':
         return {
-          color: skin.isDark ? '#FDE047' : '#B45309',
+          color: skin.isDark ? '#FDE047' : '#92400E',
           fontStyle: 'italic',
           fontWeight: 600,
         };
@@ -369,6 +488,15 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
     }
   };
 
+  const drawerGlassTint = skin.isDark ? 0.42 : 0.68;
+  const drawerGlassOptics = {
+    tintColor: skin.isDark ? '#181922' : '#ffffff',
+    borderColor: skin.isDark ? '#ffffff' : '#0f172a',
+    borderAlpha: skin.isDark ? 0.14 : 0.08,
+    mirror: 0,
+    cursorLight: false,
+  } as const;
+
   const boxStyle: React.CSSProperties = {
     backgroundColor: skin.canvasBg,
     color: skin.ink,
@@ -379,21 +507,21 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
     <AnimatePresence initial={false}>
       {open && (
         <motion.div
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: 'auto', opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
-          transition={{ duration: liteEffectsMode ? 0.11 : 0.18, ease: [0.16, 1, 0.3, 1] }}
-          className="relative z-20 px-4 shrink-0 will-change-[height,opacity]"
+          initial={{ opacity: 0, y: -10, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -6, scale: 0.985 }}
+          transition={liteEffectsMode ? { duration: 0.1 } : SPRING_DRAWER}
+          className="relative z-20 px-4 shrink-0 will-change-[transform,opacity]"
           data-testid="sci-and-formula-drawer"
         >
           {/* Variable & Function Auto-Suggestion Popover */}
           <AnimatePresence>
             {isFocused && activeTab === 'equation' && !latexOpen && suggestions.items.length > 0 && (
               <motion.div
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 4 }}
-                transition={{ duration: 0.14 }}
+                initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 5, scale: 0.98 }}
+                transition={liteEffectsMode ? { duration: 0.1 } : SPRING_DRAWER}
                 className="absolute bottom-full left-4 right-4 mb-1.5 rounded-xl border shadow-xl overflow-hidden z-40"
                 style={{
                   backgroundColor: skin.cardBg,
@@ -460,290 +588,366 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
             style={{ backgroundColor: skin.sciDrawerBg }}
           >
             {/* Curated Mode Selector: Sci Keys | Formula & Equation Builders | LaTeX */}
-            <div
-              className="flex items-center justify-between gap-1.5 pb-1.5 border-b"
+            <GlassButtonGroup
+              aria-label="Math input modes"
+              className="w-full justify-between pb-1.5 border-b"
               style={{ borderColor: skin.divider }}
             >
-              <div className="flex items-center gap-0.5 overflow-x-auto no-scrollbar">
-                {(
-                  [
-                    { id: 'sci', label: 'Sci', aria: 'Scientific keys' },
-                    { id: 'equation', label: 'Type', aria: 'Type equation or expression' },
-                    { id: 'fraction', label: 'a/b', aria: 'Visual fraction builder' },
-                    { id: 'sum', label: 'Σ', aria: 'Summation builder' },
-                    { id: 'integral', label: '∫', aria: 'Integral builder' },
-                    { id: 'derivative', label: 'd/dx', aria: 'Derivative builder' },
-                    { id: 'product', label: 'Π', aria: 'Product builder' },
-                  ] as Array<{ id: SciDrawerTab; label: string; aria: string }>
-                ).map((tab, idx) => {
-                  const active = activeTab === tab.id && !latexOpen;
-                  const showTextDot = tab.id === 'equation' && hasActiveTextExpr && activeTab !== 'equation';
-                  return (
-                    <React.Fragment key={tab.id}>
-                      {idx === 1 && (
-                        <span
-                          className="mx-1 h-3.5 w-[1px] shrink-0"
-                          style={{ backgroundColor: skin.divider }}
-                          aria-hidden="true"
-                        />
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => switchMode(tab.id)}
-                        aria-label={tab.aria}
-                        aria-pressed={active}
-                        className={`relative h-7 rounded-lg font-condensed text-[12px] font-bold tracking-wide shrink-0 cursor-pointer transition-colors ${
-                          showTextDot ? 'pl-2 pr-3' : 'px-2'
-                        }`}
-                        style={{
-                          backgroundColor: active ? skin.accent : 'transparent',
-                          color: active ? skin.accentText : skin.inkMuted,
-                        }}
-                        data-testid={`composer-mode-${tab.id}`}
-                      >
-                        {tab.label}
-                        {showTextDot && (
+              <div className="min-w-0 flex-1 overflow-x-auto no-scrollbar py-0.5">
+                <GlassButtonGroup
+                  size="xs"
+                  material="clear"
+                  tint={drawerGlassTint}
+                  optics={drawerGlassOptics}
+                  glassDisabled={liteEffectsMode}
+                >
+                  {(
+                    [
+                      { id: 'sci', label: 'Sci', aria: 'Scientific keys' },
+                      { id: 'equation', label: 'Type', aria: 'Type equation or expression' },
+                      { id: 'fraction', label: 'a/b', aria: 'Visual fraction builder' },
+                      { id: 'sum', label: 'Σ', aria: 'Summation builder' },
+                      { id: 'integral', label: '∫', aria: 'Integral builder' },
+                      { id: 'derivative', label: 'd/dx', aria: 'Derivative builder' },
+                      { id: 'product', label: 'Π', aria: 'Product builder' },
+                    ] as Array<{ id: SciDrawerTab; label: string; aria: string }>
+                  ).map((tab, idx) => {
+                    const active = activeTab === tab.id && !latexOpen;
+                    const showTextDot =
+                      tab.id === 'equation' && hasActiveTextExpr && activeTab !== 'equation';
+                    return (
+                      <React.Fragment key={tab.id}>
+                        {idx === 1 && (
                           <span
-                            className="absolute top-1.5 right-1 w-1.5 h-1.5 rounded-full"
-                            style={{ backgroundColor: skin.accent }}
+                            className="mx-0.5 h-3.5 w-[1px] shrink-0"
+                            style={{ backgroundColor: skin.divider }}
                             aria-hidden="true"
                           />
                         )}
-                      </button>
-                    </React.Fragment>
-                  );
-                })}
+                        <GlassButtonGroupItem
+                          active={active}
+                          activeStyle={{
+                            backgroundColor: skin.accent,
+                            color: skin.accentText,
+                          }}
+                          onClick={() => switchMode(tab.id)}
+                          aria-label={tab.aria}
+                          className={`relative font-condensed text-[12px] font-bold tracking-wide ${
+                            showTextDot ? '!pl-2 !pr-3' : '!px-2'
+                          }`}
+                          style={!active ? { color: skin.inkMuted } : undefined}
+                          data-testid={`composer-mode-${tab.id}`}
+                        >
+                          {tab.label}
+                          {showTextDot && (
+                            <span
+                              className="absolute top-1.5 right-1 w-1.5 h-1.5 rounded-full"
+                              style={{ backgroundColor: skin.accent }}
+                              aria-hidden="true"
+                            />
+                          )}
+                        </GlassButtonGroupItem>
+                      </React.Fragment>
+                    );
+                  })}
+                </GlassButtonGroup>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  onFeedback('toggle');
-                  setLatexOpen((v) => !v);
-                }}
-                title="Paste or convert LaTeX code"
-                aria-pressed={latexOpen}
-                className="h-7 px-2 rounded-lg font-condensed text-[11px] font-bold tracking-wider uppercase flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
-                style={{
-                  backgroundColor: latexOpen ? skin.accentSoft : 'transparent',
-                  color: latexOpen ? skin.accent : skin.inkMuted,
-                }}
-                data-testid="toggle-latex-helper-btn"
+              <GlassButtonGroup
+                size="xs"
+                material="clear"
+                tint={drawerGlassTint}
+                optics={drawerGlassOptics}
+                glassDisabled={liteEffectsMode}
+                className="shrink-0"
               >
-                <ClipboardPaste className="w-3 h-3" />
-                LaTeX
-              </button>
-            </div>
+                <GlassButtonGroupItem
+                  active={latexOpen}
+                  activeStyle={{
+                    backgroundColor: skin.accentSoft,
+                    color: skin.accent,
+                  }}
+                  onClick={() => {
+                    onFeedback('toggle');
+                    setLatexOpen((v) => !v);
+                  }}
+                  title="Paste or convert LaTeX code"
+                  className="gap-1 !px-2.5 font-condensed text-[11px] font-bold tracking-wider uppercase"
+                  style={!latexOpen ? { color: skin.inkMuted } : undefined}
+                  data-testid="toggle-latex-helper-btn"
+                >
+                  <ClipboardPaste className="w-3 h-3" />
+                  <span>LaTeX</span>
+                </GlassButtonGroupItem>
+              </GlassButtonGroup>
+            </GlassButtonGroup>
 
             {/* Curated Drawer Body */}
             {latexOpen ? (
-              <div className="space-y-1.5" data-testid="latex-converter-panel">
+              <Field
+                ref={latexFieldRef}
+                invalid={latexError}
+                className="space-y-1.5"
+                data-testid="latex-converter-panel"
+              >
                 <div className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    value={latexDraft}
-                    onChange={(e) => setLatexDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        applyLatexString(latexDraft);
-                      }
-                    }}
-                    placeholder="Paste LaTeX, e.g. \frac{3x+1}{2}=5"
-                    aria-label="Paste LaTeX expression to convert"
-                    className="flex-1 h-9 px-2.5 rounded-xl border font-mono-tabular text-[12.5px] outline-none"
-                    style={boxStyle}
-                    data-testid="latex-paste-input"
-                  />
-                  <button
-                    type="button"
+                  <div className="flex-1 min-w-0">
+                    <GlassInput
+                      size="sm"
+                      tint={drawerGlassTint}
+                      optics={drawerGlassOptics}
+                      glassDisabled={liteEffectsMode}
+                      value={latexDraft}
+                      onValueChange={(next) => {
+                        setLatexDraft(next);
+                        if (latexError) setLatexError(false);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          applyLatexString(latexDraft);
+                        }
+                      }}
+                      placeholder="Paste LaTeX, e.g. \frac{3x+1}{2}=5"
+                      aria-label="Paste LaTeX expression to convert"
+                      className="rounded-xl"
+                      style={{ color: skin.ink }}
+                      inputClassName="font-mono-tabular text-[12.5px]"
+                      inputStyle={{ color: skin.ink }}
+                      data-testid="latex-paste-input"
+                    />
+                  </div>
+                  <GlassButton
+                    size="sm"
+                    material="clear"
+                    tint={drawerGlassTint}
+                    optics={drawerGlassOptics}
+                    glassDisabled={liteEffectsMode}
                     onClick={() => void handleClipboardLatexBtn()}
-                    className="h-9 px-2.5 rounded-xl border font-condensed text-[11px] font-bold tracking-wider uppercase cursor-pointer"
-                    style={boxStyle}
+                    className="!h-8 !px-3 rounded-xl font-condensed text-[11px] font-bold tracking-wider uppercase"
+                    style={{ color: skin.ink }}
                   >
                     Paste
-                  </button>
-                  <button
-                    type="button"
+                  </GlassButton>
+                  <GlassButton
+                    size="sm"
+                    material="tinted"
+                    glassDisabled={liteEffectsMode}
                     onClick={() => applyLatexString(latexDraft)}
-                    className="h-9 px-3 rounded-xl font-condensed text-[11px] font-bold tracking-wider uppercase cursor-pointer"
+                    className="!h-8 !px-3 rounded-xl font-condensed text-[11px] font-bold tracking-wider uppercase"
                     style={{ backgroundColor: skin.accent, color: skin.accentText }}
                     data-testid="latex-convert-apply"
                   >
                     Convert
-                  </button>
+                  </GlassButton>
                 </div>
+                <GlassInputError
+                  onShownChange={() => {
+                    if (latexFieldRef.current) followGlass(latexFieldRef.current);
+                  }}
+                >
+                  Enter or paste LaTeX first
+                </GlassInputError>
                 <p className="text-[10.5px] px-0.5" style={{ color: skin.inkMuted }}>
                   Converts LaTeX into simple readable math ready to edit and solve.
                 </p>
-              </div>
+              </Field>
             ) : activeTab === 'sci' ? (
               sciKeypadNode
             ) : activeTab === 'equation' ? (
               <div className="space-y-1.5">
-                {/* Free-Form Syntax-Highlighted Input */}
-                <div
-                  className="relative flex items-center h-10 rounded-xl border transition-[border-color,box-shadow] duration-150 px-2.5 gap-1.5"
-                  style={{
-                    backgroundColor: skin.cardBg,
-                    borderColor: typingActive || isFocused ? skin.accent : skin.divider,
-                    boxShadow:
-                      typingActive && !liteEffectsMode ? `0 0 0 2px ${skin.accentSoft}` : 'none',
-                  }}
-                >
-                  <div className="relative flex-1 min-w-0 h-full flex items-center overflow-hidden">
-                    <div
-                      ref={highlightRef}
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre font-mono-tabular text-[13.5px] font-medium leading-[22px] tracking-normal"
-                    >
-                      {value.length === 0 ? (
-                        <span className="truncate opacity-55" style={{ color: skin.inkMuted }}>
-                          e.g. 2x + 5 = 13 or a=3; b=4; √(a²+b²)
-                        </span>
-                      ) : (
-                        highlightedSegments.map((seg, idx) => {
-                          const isTrailing = idx === highlightedSegments.length - 1;
-                          return (
-                            <span
-                              key={
-                                isTrailing ? `trail-${idx}-${typeTick}` : `seg-${idx}-${seg.text}`
-                              }
-                              className={
-                                isTrailing && !liteEffectsMode && typeTick > 0
-                                  ? 'anim-expr-type'
-                                  : undefined
-                              }
-                              style={getSegmentStyle(seg.kind)}
-                            >
-                              {seg.text}
-                            </span>
-                          );
-                        })
-                      )}
-                    </div>
-
-                    <input
-                      ref={inputRef}
-                      type="text"
-                      value={value}
-                      onChange={(e) => {
-                        onChange(e.target.value);
-                        setCursorPos(e.target.selectionStart ?? e.target.value.length);
-                        triggerTypingGlow();
-                        onFeedback('digit');
-                        requestAnimationFrame(syncScroll);
-                      }}
-                      onFocus={() => {
-                        setIsFocused(true);
-                        updateCursor();
-                      }}
-                      onBlur={() => {
-                        window.setTimeout(() => setIsFocused(false), 120);
-                      }}
-                      onClick={updateCursor}
-                      onKeyUp={updateCursor}
-                      onScroll={syncScroll}
-                      onPaste={handlePaste}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Tab' && suggestions.items.length > 0) {
-                          e.preventDefault();
-                          const target =
-                            activeSuggestionIdx >= 0
-                              ? suggestions.items[activeSuggestionIdx]
-                              : suggestions.items[0];
-                          applySuggestion(target);
-                          return;
+                {/* Free-Form Syntax-Highlighted GlassInput */}
+                <Field ref={exprFieldRef} invalid={exprError}>
+                  <GlassInput
+                    size="md"
+                    tint={drawerGlassTint}
+                    optics={drawerGlassOptics}
+                    glassDisabled={liteEffectsMode}
+                    clearable={false}
+                    className="rounded-2xl !px-3"
+                    style={{
+                      color: skin.ink,
+                      boxShadow:
+                        typingActive && !liteEffectsMode ? `0 0 0 2px ${skin.accentSoft}` : undefined,
+                    }}
+                    ref={inputRef}
+                    type="text"
+                    value={value}
+                    onValueChange={(next) => {
+                      onChange(next);
+                      if (exprError) setExprError(false);
+                    }}
+                    onChange={(e) => {
+                      setCursorPos(e.target.selectionStart ?? e.target.value.length);
+                      triggerTypingGlow();
+                      onFeedback('digit');
+                      requestAnimationFrame(syncScroll);
+                    }}
+                    onFocus={() => {
+                      setIsFocused(true);
+                      updateCursor();
+                    }}
+                    onBlur={() => {
+                      window.setTimeout(() => setIsFocused(false), 120);
+                    }}
+                    onClick={updateCursor}
+                    onKeyUp={updateCursor}
+                    onScroll={syncScroll}
+                    onPaste={handlePaste}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Tab' && suggestions.items.length > 0) {
+                        e.preventDefault();
+                        const target =
+                          activeSuggestionIdx >= 0
+                            ? suggestions.items[activeSuggestionIdx]
+                            : suggestions.items[0];
+                        applySuggestion(target);
+                        return;
+                      }
+                      if (e.key === 'ArrowDown' && suggestions.items.length > 0) {
+                        e.preventDefault();
+                        setActiveSuggestionIdx((i) => (i + 1) % suggestions.items.length);
+                        return;
+                      }
+                      if (e.key === 'ArrowUp' && suggestions.items.length > 0) {
+                        e.preventDefault();
+                        setActiveSuggestionIdx((i) =>
+                          i <= 0 ? suggestions.items.length - 1 : i - 1,
+                        );
+                        return;
+                      }
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (activeSuggestionIdx >= 0 && suggestions.items[activeSuggestionIdx]) {
+                          applySuggestion(suggestions.items[activeSuggestionIdx]);
+                        } else if (!value.trim()) {
+                          setExprError(true);
+                        } else {
+                          onSubmit(getSubmitAnchorEl());
                         }
-                        if (e.key === 'ArrowDown' && suggestions.items.length > 0) {
-                          e.preventDefault();
-                          setActiveSuggestionIdx((i) => (i + 1) % suggestions.items.length);
-                          return;
-                        }
-                        if (e.key === 'ArrowUp' && suggestions.items.length > 0) {
-                          e.preventDefault();
-                          setActiveSuggestionIdx((i) =>
-                            i <= 0 ? suggestions.items.length - 1 : i - 1,
-                          );
-                          return;
-                        }
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          if (activeSuggestionIdx >= 0 && suggestions.items[activeSuggestionIdx]) {
-                            applySuggestion(suggestions.items[activeSuggestionIdx]);
-                          } else {
-                            onSubmit();
-                          }
-                          return;
-                        }
-                        if (e.key === 'Escape') {
-                          setActiveSuggestionIdx(-1);
-                        }
-                      }}
-                      spellCheck={false}
-                      autoCapitalize="off"
-                      autoComplete="off"
-                      autoCorrect="off"
-                      aria-label="Equation and multi-step math input"
-                      data-testid="text-expression-input"
-                      className="relative z-10 w-full h-full bg-transparent outline-none border-none p-0 m-0 font-mono-tabular text-[13.5px] font-medium leading-[22px] tracking-normal text-transparent"
-                      style={{ caretColor: skin.accent }}
-                    />
-                  </div>
-
-                  {value.length > 0 && (
-                    <div className="flex items-center gap-0.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onFeedback('toggle');
-                          onClear();
-                          inputRef.current?.focus();
-                        }}
-                        aria-label="Clear expression"
-                        className="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
-                        style={{ color: skin.inkMuted }}
-                        data-testid="text-expr-clear"
+                        return;
+                      }
+                      if (e.key === 'Escape') {
+                        setActiveSuggestionIdx(-1);
+                      }
+                    }}
+                    spellCheck={false}
+                    autoCapitalize="off"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    aria-label="Equation and multi-step math input"
+                    data-testid="text-expression-input"
+                    inputClassName="h-10 font-mono-tabular text-[13.5px] font-medium leading-[22px] tracking-normal text-transparent p-0 m-0"
+                    inputStyle={{ caretColor: skin.accent }}
+                    overlay={
+                      <div
+                        ref={highlightRef}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre font-mono-tabular text-[13.5px] font-medium leading-[22px] tracking-normal"
                       >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={onSubmit}
-                        aria-label="Solve expression"
-                        className="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
-                        style={{ backgroundColor: skin.accent, color: skin.accentText }}
-                        data-testid="text-expr-submit"
-                      >
-                        <CornerDownLeft className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
-                </div>
+                        {value.length === 0 ? (
+                          <span className="truncate opacity-55" style={{ color: skin.inkMuted }}>
+                            e.g. 2x + 5 = 13 or a=3; b=4; √(a²+b²)
+                          </span>
+                        ) : (
+                          highlightedSegments.map((seg, idx) => {
+                            const isTrailing = idx === highlightedSegments.length - 1;
+                            return (
+                              <span
+                                key={
+                                  isTrailing
+                                    ? `trail-${idx}-${typeTick}`
+                                    : `seg-${idx}-${seg.text}`
+                                }
+                                className={
+                                  isTrailing && !liteEffectsMode && typeTick > 0
+                                    ? 'anim-expr-type'
+                                    : undefined
+                                }
+                                style={getSegmentStyle(seg.kind)}
+                              >
+                                {seg.text}
+                              </span>
+                            );
+                          })
+                        )}
+                      </div>
+                    }
+                    end={
+                      value.length > 0 ? (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <GlassButton
+                            size="xs"
+                            material="clear"
+                            tint={drawerGlassTint}
+                            optics={drawerGlassOptics}
+                            glassDisabled={liteEffectsMode}
+                            icon={<X className="w-3.5 h-3.5" />}
+                            onClick={() => {
+                              onFeedback('toggle');
+                              onClear();
+                              inputRef.current?.focus();
+                            }}
+                            aria-label="Clear expression"
+                            className="!size-7 rounded-full"
+                            style={{ color: skin.inkMuted }}
+                            data-testid="text-expr-clear"
+                          />
+                          <GlassButton
+                            size="xs"
+                            material="tinted"
+                            glassDisabled={liteEffectsMode}
+                            icon={<CornerDownLeft className="w-3.5 h-3.5" />}
+                            onClick={(e) => onSubmit(e.currentTarget)}
+                            aria-label="Solve expression"
+                            className="!size-7 rounded-full"
+                            style={{ backgroundColor: skin.accent, color: skin.accentText }}
+                            data-testid="text-expr-submit"
+                          />
+                        </div>
+                      ) : undefined
+                    }
+                  />
+                  <GlassInputError
+                    onShownChange={() => {
+                      if (exprFieldRef.current) followGlass(exprFieldRef.current);
+                    }}
+                  >
+                    Type an expression or equation first
+                  </GlassInputError>
+                </Field>
 
                 {/* Quick Student Math Symbol Strip */}
-                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-                  {QUICK_MATH_KEYS.map((k) => (
-                    <button
-                      key={k.label}
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => insertAtCursor(k.insert)}
-                      className="h-7 min-w-[30px] px-2 rounded-lg border font-mono-tabular text-[12px] font-bold shrink-0 cursor-pointer active:scale-95 transition-transform"
-                      style={{
-                        backgroundColor: skin.cardBg,
-                        borderColor: skin.divider,
-                        color: k.label === '=' || k.label === 'x' || k.label === 'y' ? skin.accent : skin.ink,
-                      }}
-                    >
-                      {k.label}
-                    </button>
-                  ))}
+                <div className="max-w-full overflow-x-auto no-scrollbar py-0.5">
+                  <GlassButtonGroup
+                    size="xs"
+                    material="clear"
+                    tint={drawerGlassTint}
+                    optics={drawerGlassOptics}
+                    glassDisabled={liteEffectsMode}
+                    aria-label="Quick math symbols"
+                  >
+                    {QUICK_MATH_KEYS.map((k) => (
+                      <GlassButtonGroupItem
+                        key={k.label}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => insertAtCursor(k.insert)}
+                        className="!min-w-[30px] !px-2 font-mono-tabular text-[12px] font-bold"
+                        style={{
+                          color:
+                            k.label === '=' || k.label === 'x' || k.label === 'y'
+                              ? skin.accent
+                              : skin.ink,
+                        }}
+                      >
+                        {k.label}
+                      </GlassButtonGroupItem>
+                    ))}
+                  </GlassButtonGroup>
                 </div>
 
-                {/* 1-Tap Friendly Examples When Empty */}
-                {value.trim().length === 0 && (
+                {/* 1-Tap Friendly Examples When Empty, or GlassActionButton Solve Bar When Typed */}
+                {value.trim().length === 0 ? (
                   <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pt-0.5">
                     <span
                       className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider shrink-0 pr-0.5"
@@ -759,13 +963,14 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
                         onClick={() => {
                           onFeedback('toggle');
                           onChange(ex.label);
+                          setExprError(false);
                           triggerTypingGlow();
                         }}
-                        className="h-6 px-2 rounded-md border text-[11px] font-medium shrink-0 cursor-pointer active:scale-95 transition-transform"
+                        className="h-6 px-2.5 rounded-full border text-[11px] font-medium shrink-0 cursor-pointer transition-[transform,background-color] duration-150 hover:bg-black/8 dark:hover:bg-white/12 active:scale-95"
                         style={{
-                          backgroundColor: skin.cardBg,
-                          borderColor: skin.divider,
                           color: skin.ink,
+                          borderColor: skin.divider,
+                          backgroundColor: skin.canvasBg,
                         }}
                         data-testid={`example-${ex.desc.toLowerCase()}`}
                       >
@@ -773,44 +978,63 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
                       </button>
                     ))}
                   </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <span className="text-[10.5px] font-medium truncate" style={{ color: skin.inkMuted }}>
+                      Press Enter or Solve for final answer wave
+                    </span>
+                    {renderSolveButton('Solve typed expression', 'equation-solve-glass-btn')}
+                  </div>
                 )}
               </div>
             ) : activeTab === 'fraction' ? (
               /* Textbook Visual Stacked Fraction Builder */
               <div className="flex items-center gap-2.5" data-testid="visual-fraction-builder">
                 <div className="flex-1 flex flex-col items-center gap-1">
-                  <input
+                  <GlassInput
+                    size="sm"
+                    tint={drawerGlassTint}
+                    optics={drawerGlassOptics}
+                    clearable={false}
+                    glassDisabled={liteEffectsMode}
                     type="text"
                     value={fracNum}
-                    onChange={(e) => {
-                      const next = e.target.value;
+                    onValueChange={(next) => {
                       setFracNum(next);
                       onChange(buildGuidedExpr('fraction', { fracNum: next }));
                     }}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') onSubmit();
+                      if (e.key === 'Enter') onSubmit(getSubmitAnchorEl());
                     }}
                     placeholder="Top (e.g. 3x + 1)"
                     aria-label="Fraction numerator"
-                    className="w-full h-8 px-2.5 rounded-lg border text-center font-mono-tabular text-[13px] outline-none"
-                    style={boxStyle}
+                    className="rounded-xl"
+                    style={{ color: skin.ink }}
+                    inputClassName="text-center font-mono-tabular text-[13px]"
+                    inputStyle={{ color: skin.ink }}
                   />
                   <div className="w-full h-[2px] rounded-full" style={{ backgroundColor: skin.ink }} />
-                  <input
+                  <GlassInput
+                    size="sm"
+                    tint={drawerGlassTint}
+                    optics={drawerGlassOptics}
+                    clearable={false}
+                    glassDisabled={liteEffectsMode}
                     type="text"
                     value={fracDen}
-                    onChange={(e) => {
-                      const next = e.target.value;
+                    onValueChange={(next) => {
                       setFracDen(next);
                       onChange(buildGuidedExpr('fraction', { fracDen: next }));
                     }}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') onSubmit();
+                      if (e.key === 'Enter') onSubmit(getSubmitAnchorEl());
                     }}
                     placeholder="Bottom (e.g. 2)"
                     aria-label="Fraction denominator"
-                    className="w-full h-8 px-2.5 rounded-lg border text-center font-mono-tabular text-[13px] outline-none"
-                    style={boxStyle}
+                    className="rounded-xl"
+                    style={{ color: skin.ink }}
+                    inputClassName="text-center font-mono-tabular text-[13px]"
+                    inputStyle={{ color: skin.ink }}
                   />
                 </div>
 
@@ -818,49 +1042,53 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
                   =
                 </span>
 
-                <input
+                <GlassInput
+                  size="sm"
+                  tint={drawerGlassTint}
+                  optics={drawerGlassOptics}
+                  clearable={false}
+                  glassDisabled={liteEffectsMode}
                   type="text"
                   value={fracEq}
-                  onChange={(e) => {
-                    const next = e.target.value;
+                  onValueChange={(next) => {
                     setFracEq(next);
                     onChange(buildGuidedExpr('fraction', { fracEq: next }));
                   }}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') onSubmit();
+                    if (e.key === 'Enter') onSubmit(getSubmitAnchorEl());
                   }}
                   placeholder="Optional"
                   aria-label="Equals right hand side"
-                  className="w-20 h-9 px-2 rounded-lg border text-center font-mono-tabular text-[13px] outline-none"
-                  style={boxStyle}
+                  className="!w-20 !h-9 !px-2 rounded-xl shrink-0"
+                  style={{ color: skin.ink }}
+                  inputClassName="text-center font-mono-tabular text-[13px]"
+                  inputStyle={{ color: skin.ink }}
                 />
 
-                <button
-                  type="button"
-                  onClick={onSubmit}
-                  aria-label="Solve fraction"
-                  className="h-9 px-3 rounded-xl font-condensed text-[12px] font-bold tracking-wider uppercase cursor-pointer active:scale-95 transition-transform"
-                  style={{ backgroundColor: skin.accent, color: skin.accentText }}
-                >
-                  Solve
-                </button>
+                {renderSolveButton('Solve fraction', 'fraction-solve-glass-btn')}
               </div>
             ) : activeTab === 'sum' || activeTab === 'product' ? (
               /* Textbook Visual Summation / Product Builder */
               <div className="flex items-center gap-2" data-testid="visual-loop-builder">
                 <div className="flex flex-col items-center gap-0.5 shrink-0">
-                  <input
+                  <GlassInput
+                    size="sm"
+                    tint={drawerGlassTint}
+                    optics={drawerGlassOptics}
+                    clearable={false}
+                    glassDisabled={liteEffectsMode}
                     type="text"
                     value={loopTo}
-                    onChange={(e) => {
-                      const next = e.target.value;
+                    onValueChange={(next) => {
                       setLoopTo(next);
                       onChange(buildGuidedExpr(activeTab, { loopTo: next }));
                     }}
                     placeholder="To"
                     aria-label="Upper bound"
-                    className="w-14 h-6 px-1 rounded-md border text-center font-mono-tabular text-[11px] outline-none"
-                    style={boxStyle}
+                    className="!w-14 !h-6 !px-1 rounded-lg"
+                    style={{ color: skin.ink }}
+                    inputClassName="text-center font-mono-tabular text-[11px]"
+                    inputStyle={{ color: skin.ink }}
                   />
                   <span
                     className="text-[22px] font-bold leading-none select-none"
@@ -869,32 +1097,44 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
                     {activeTab === 'sum' ? 'Σ' : 'Π'}
                   </span>
                   <div className="flex items-center gap-0.5">
-                    <input
+                    <GlassInput
+                      size="sm"
+                      tint={drawerGlassTint}
+                      optics={drawerGlassOptics}
+                      clearable={false}
+                      glassDisabled={liteEffectsMode}
                       type="text"
                       value={loopVar}
-                      onChange={(e) => {
-                        const next = e.target.value;
+                      onValueChange={(next) => {
                         setLoopVar(next);
                         onChange(buildGuidedExpr(activeTab, { loopVar: next }));
                       }}
                       aria-label="Loop variable"
-                      className="w-6 h-6 px-0.5 rounded-md border text-center font-mono-tabular text-[11px] outline-none"
-                      style={boxStyle}
+                      className="!w-7 !h-6 !px-0.5 rounded-lg"
+                      style={{ color: skin.ink }}
+                      inputClassName="text-center font-mono-tabular text-[11px]"
+                      inputStyle={{ color: skin.ink }}
                     />
                     <span className="text-[11px] font-bold" style={{ color: skin.inkMuted }}>
                       =
                     </span>
-                    <input
+                    <GlassInput
+                      size="sm"
+                      tint={drawerGlassTint}
+                      optics={drawerGlassOptics}
+                      clearable={false}
+                      glassDisabled={liteEffectsMode}
                       type="text"
                       value={loopFrom}
-                      onChange={(e) => {
-                        const next = e.target.value;
+                      onValueChange={(next) => {
                         setLoopFrom(next);
                         onChange(buildGuidedExpr(activeTab, { loopFrom: next }));
                       }}
                       aria-label="Start value"
-                      className="w-8 h-6 px-0.5 rounded-md border text-center font-mono-tabular text-[11px] outline-none"
-                      style={boxStyle}
+                      className="!w-9 !h-6 !px-0.5 rounded-lg"
+                      style={{ color: skin.ink }}
+                      inputClassName="text-center font-mono-tabular text-[11px]"
+                      inputStyle={{ color: skin.ink }}
                     />
                   </div>
                 </div>
@@ -903,49 +1143,59 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
                   <label className="block text-[10px] font-bold uppercase tracking-wider" style={{ color: skin.inkMuted }}>
                     Formula ({activeTab === 'sum' ? 'Sum' : 'Product'} term)
                   </label>
-                  <input
+                  <GlassInput
+                    size="sm"
+                    tint={drawerGlassTint}
+                    optics={drawerGlassOptics}
+                    clearable={false}
+                    glassDisabled={liteEffectsMode}
                     type="text"
                     value={loopFormula}
-                    onChange={(e) => {
-                      const next = e.target.value;
+                    onValueChange={(next) => {
                       setLoopFormula(next);
                       onChange(buildGuidedExpr(activeTab, { loopFormula: next }));
                     }}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') onSubmit();
+                      if (e.key === 'Enter') onSubmit(getSubmitAnchorEl());
                     }}
                     placeholder="e.g. k²"
                     aria-label="Formula expression"
-                    className="w-full h-9 px-2.5 rounded-lg border font-mono-tabular text-[13px] outline-none"
-                    style={boxStyle}
+                    className="!h-9 rounded-xl"
+                    style={{ color: skin.ink }}
+                    inputClassName="font-mono-tabular text-[13px]"
+                    inputStyle={{ color: skin.ink }}
                   />
                 </div>
 
-                <button
-                  type="button"
-                  onClick={onSubmit}
-                  className="h-9 px-3 rounded-xl font-condensed text-[12px] font-bold tracking-wider uppercase self-end cursor-pointer active:scale-95 transition-transform"
-                  style={{ backgroundColor: skin.accent, color: skin.accentText }}
-                >
-                  Solve
-                </button>
+                <div className="self-end">
+                  {renderSolveButton(
+                    activeTab === 'sum' ? 'Solve summation' : 'Solve product',
+                    'loop-solve-glass-btn',
+                  )}
+                </div>
               </div>
             ) : activeTab === 'integral' ? (
               /* Textbook Visual Definite Integral Builder */
               <div className="flex items-center gap-2" data-testid="visual-integral-builder">
                 <div className="flex flex-col items-center gap-0.5 shrink-0">
-                  <input
+                  <GlassInput
+                    size="sm"
+                    tint={drawerGlassTint}
+                    optics={drawerGlassOptics}
+                    clearable={false}
+                    glassDisabled={liteEffectsMode}
                     type="text"
                     value={intTo}
-                    onChange={(e) => {
-                      const next = e.target.value;
+                    onValueChange={(next) => {
                       setIntTo(next);
                       onChange(buildGuidedExpr('integral', { intTo: next }));
                     }}
                     placeholder="b"
                     aria-label="Upper limit"
-                    className="w-12 h-6 px-1 rounded-md border text-center font-mono-tabular text-[11px] outline-none"
-                    style={boxStyle}
+                    className="!w-12 !h-6 !px-1 rounded-lg"
+                    style={{ color: skin.ink }}
+                    inputClassName="text-center font-mono-tabular text-[11px]"
+                    inputStyle={{ color: skin.ink }}
                   />
                   <span
                     className="text-[24px] font-bold leading-none select-none"
@@ -953,64 +1203,77 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
                   >
                     ∫
                   </span>
-                  <input
+                  <GlassInput
+                    size="sm"
+                    tint={drawerGlassTint}
+                    optics={drawerGlassOptics}
+                    clearable={false}
+                    glassDisabled={liteEffectsMode}
                     type="text"
                     value={intFrom}
-                    onChange={(e) => {
-                      const next = e.target.value;
+                    onValueChange={(next) => {
                       setIntFrom(next);
                       onChange(buildGuidedExpr('integral', { intFrom: next }));
                     }}
                     placeholder="a"
                     aria-label="Lower limit"
-                    className="w-12 h-6 px-1 rounded-md border text-center font-mono-tabular text-[11px] outline-none"
-                    style={boxStyle}
+                    className="!w-12 !h-6 !px-1 rounded-lg"
+                    style={{ color: skin.ink }}
+                    inputClassName="text-center font-mono-tabular text-[11px]"
+                    inputStyle={{ color: skin.ink }}
                   />
                 </div>
 
-                <input
-                  type="text"
-                  value={intFormula}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setIntFormula(next);
-                    onChange(buildGuidedExpr('integral', { intFormula: next }));
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') onSubmit();
-                  }}
-                  placeholder="e.g. x²"
-                  aria-label="Integrand expression"
-                  className="flex-1 min-w-0 h-9 px-2.5 rounded-lg border font-mono-tabular text-[13px] outline-none"
-                  style={boxStyle}
-                />
+                <div className="flex-1 min-w-0">
+                  <GlassInput
+                    size="sm"
+                    tint={drawerGlassTint}
+                    optics={drawerGlassOptics}
+                    clearable={false}
+                    glassDisabled={liteEffectsMode}
+                    type="text"
+                    value={intFormula}
+                    onValueChange={(next) => {
+                      setIntFormula(next);
+                      onChange(buildGuidedExpr('integral', { intFormula: next }));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') onSubmit(getSubmitAnchorEl());
+                    }}
+                    placeholder="e.g. x²"
+                    aria-label="Integrand expression"
+                    className="!h-9 rounded-xl"
+                    style={{ color: skin.ink }}
+                    inputClassName="font-mono-tabular text-[13px]"
+                    inputStyle={{ color: skin.ink }}
+                  />
+                </div>
 
                 <div className="flex items-center gap-1 shrink-0">
                   <span className="font-mono-tabular text-[13px] font-bold" style={{ color: skin.inkMuted }}>
                     d
                   </span>
-                  <input
+                  <GlassInput
+                    size="sm"
+                    tint={drawerGlassTint}
+                    optics={drawerGlassOptics}
+                    clearable={false}
+                    glassDisabled={liteEffectsMode}
                     type="text"
                     value={intVar}
-                    onChange={(e) => {
-                      const next = e.target.value;
+                    onValueChange={(next) => {
                       setIntVar(next);
                       onChange(buildGuidedExpr('integral', { intVar: next }));
                     }}
                     aria-label="Integration variable"
-                    className="w-8 h-9 px-1 rounded-lg border text-center font-mono-tabular text-[13px] outline-none"
-                    style={boxStyle}
+                    className="!w-8 !h-9 !px-1 rounded-xl"
+                    style={{ color: skin.ink }}
+                    inputClassName="text-center font-mono-tabular text-[13px]"
+                    inputStyle={{ color: skin.ink }}
                   />
                 </div>
 
-                <button
-                  type="button"
-                  onClick={onSubmit}
-                  className="h-9 px-3 rounded-xl font-condensed text-[12px] font-bold tracking-wider uppercase cursor-pointer active:scale-95 transition-transform"
-                  style={{ backgroundColor: skin.accent, color: skin.accentText }}
-                >
-                  Solve
-                </button>
+                {renderSolveButton('Solve integral', 'integral-solve-glass-btn')}
               </div>
             ) : (
               /* Textbook Visual Derivative Builder */
@@ -1020,67 +1283,80 @@ export const ExpressionInputBar: React.FC<ExpressionInputBarProps> = ({
                   <div className="w-9 h-[1.5px] my-0.5" style={{ backgroundColor: skin.ink }} />
                   <div className="flex items-center gap-0.5">
                     <span style={{ color: skin.accent }}>d</span>
-                    <input
+                    <GlassInput
+                      size="sm"
+                      tint={drawerGlassTint}
+                      optics={drawerGlassOptics}
+                      clearable={false}
+                      glassDisabled={liteEffectsMode}
                       type="text"
                       value={derivVar}
-                      onChange={(e) => {
-                        const next = e.target.value;
+                      onValueChange={(next) => {
                         setDerivVar(next);
                         onChange(buildGuidedExpr('derivative', { derivVar: next }));
                       }}
                       aria-label="Derivative variable"
-                      className="w-6 h-5 rounded border text-center text-[11px] outline-none"
-                      style={boxStyle}
+                      className="!w-7 !h-6 !px-0.5 rounded-lg"
+                      style={{ color: skin.ink }}
+                      inputClassName="text-center font-mono-tabular text-[11px]"
+                      inputStyle={{ color: skin.ink }}
                     />
                   </div>
                 </div>
 
-                <input
-                  type="text"
-                  value={derivFormula}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setDerivFormula(next);
-                    onChange(buildGuidedExpr('derivative', { derivFormula: next }));
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') onSubmit();
-                  }}
-                  placeholder="e.g. x³ + 2x"
-                  aria-label="Function to differentiate"
-                  className="flex-1 min-w-0 h-9 px-2.5 rounded-lg border font-mono-tabular text-[13px] outline-none"
-                  style={boxStyle}
-                />
+                <div className="flex-1 min-w-0">
+                  <GlassInput
+                    size="sm"
+                    tint={drawerGlassTint}
+                    optics={drawerGlassOptics}
+                    clearable={false}
+                    glassDisabled={liteEffectsMode}
+                    type="text"
+                    value={derivFormula}
+                    onValueChange={(next) => {
+                      setDerivFormula(next);
+                      onChange(buildGuidedExpr('derivative', { derivFormula: next }));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') onSubmit(getSubmitAnchorEl());
+                    }}
+                    placeholder="e.g. x³ + 2x"
+                    aria-label="Function to differentiate"
+                    className="!h-9 rounded-xl"
+                    style={{ color: skin.ink }}
+                    inputClassName="font-mono-tabular text-[13px]"
+                    inputStyle={{ color: skin.ink }}
+                  />
+                </div>
 
                 <div className="flex items-center gap-1 shrink-0">
                   <span className="text-[11px] font-bold" style={{ color: skin.inkMuted }}>
                     at
                   </span>
-                  <input
+                  <GlassInput
+                    size="sm"
+                    tint={drawerGlassTint}
+                    optics={drawerGlassOptics}
+                    clearable={false}
+                    glassDisabled={liteEffectsMode}
                     type="text"
                     value={derivAt}
-                    onChange={(e) => {
-                      const next = e.target.value;
+                    onValueChange={(next) => {
                       setDerivAt(next);
                       onChange(buildGuidedExpr('derivative', { derivAt: next }));
                     }}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') onSubmit();
+                      if (e.key === 'Enter') onSubmit(getSubmitAnchorEl());
                     }}
                     aria-label="Evaluate derivative at point"
-                    className="w-11 h-9 px-1 rounded-lg border text-center font-mono-tabular text-[13px] outline-none"
-                    style={boxStyle}
+                    className="!w-11 !h-9 !px-1 rounded-xl"
+                    style={{ color: skin.ink }}
+                    inputClassName="text-center font-mono-tabular text-[13px]"
+                    inputStyle={{ color: skin.ink }}
                   />
                 </div>
 
-                <button
-                  type="button"
-                  onClick={onSubmit}
-                  className="h-9 px-3 rounded-xl font-condensed text-[12px] font-bold tracking-wider uppercase cursor-pointer active:scale-95 transition-transform"
-                  style={{ backgroundColor: skin.accent, color: skin.accentText }}
-                >
-                  Solve
-                </button>
+                {renderSolveButton('Solve derivative', 'derivative-solve-glass-btn')}
               </div>
             )}
           </div>

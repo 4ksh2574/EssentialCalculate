@@ -23,6 +23,45 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      html, body, #root {
+        background-color: #EEF2F7;
+      }
+      @media (prefers-color-scheme: dark) {
+        html, body, #root {
+          background-color: #151515;
+        }
+      }
+    </style>
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('essential_calc_settings_v4');
+          var s = raw ? JSON.parse(raw) : null;
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var skinMap = {
+            marigold: ['#F7AF1A', false],
+            newsprint: ['#F4F0E6', false],
+            charcoal: ['#151515', true],
+            blueprint: ['#1441A2', true],
+            vice6: ['#16092B', true],
+            mirage: ['#3D1508', true],
+            reckoning: ['#07160E', true],
+            matcha: ['#DCE5D3', false],
+            frost: ['#E8F1F8', false],
+            velvet: ['#29111E', true]
+          };
+          var skinId = s && s.skin ? s.skin : 'dynaprint';
+          var entry = skinMap[skinId];
+          var isDark = entry ? entry[1] : (s && s.colorModeOverride ? s.colorModeOverride === 'dark' : prefersDark);
+          var bg = entry ? entry[0] : (isDark ? '#151515' : '#EEF2F7');
+          var root = document.documentElement;
+          root.style.backgroundColor = bg;
+          root.setAttribute('data-theme', isDark ? 'dark' : 'light');
+          if (isDark) root.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

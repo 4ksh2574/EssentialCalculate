@@ -1,5 +1,9 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useRef, useState } from 'react';
+import { motion, AnimatePresence, useDragControls } from 'motion/react';
+import {
+  SPRING_SHEET,
+  shouldDismissSheetDrag,
+} from '../logic/motionPhysics';
 import {
   Check,
   ChevronDown,
@@ -8,10 +12,12 @@ import {
   Contrast,
   Divide,
   Download,
+  Droplets,
   Eye,
   FileSearch,
   Lightbulb,
   Maximize,
+  Moon,
   PlayCircle,
   RefreshCw,
   Sigma,
@@ -30,6 +36,9 @@ import {
   SoundProfile,
 } from '../types/calculator';
 import { SOUND_DESCRIPTIONS, SOUND_PROFILE_LABELS } from '../utils/sound';
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem } from '@/components/liquid-glass';
+import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider';
+import { Switch } from '@/components/liquid-glass/controls/Switch';
 
 interface SettingsSheetProps {
   open: boolean;
@@ -51,6 +60,7 @@ interface SettingsSheetProps {
   newsprintUnlocked: boolean;
   crackedLeadsCount: number;
   onOpenDetectiveCase: () => void;
+  onToggleColorMode: (triggerEl?: Element | null) => void;
 }
 
 const SOUND_PROFILES_LIST: SoundProfile[] = [
@@ -82,8 +92,12 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
   newsprintUnlocked,
   crackedLeadsCount,
   onOpenDetectiveCase,
+  onToggleColorMode,
 }) => {
   const [showAllIcons, setShowAllIcons] = useState(false);
+  const lastSoundPreviewAtRef = useRef(0);
+  const darkSwitchRef = useRef<HTMLDivElement | null>(null);
+  const dragControls = useDragControls();
   const activeIcon = APP_ICON_BY_ID[settings.appIcon] ?? APP_ICON_BY_ID.operators;
   const visibleIcons = showAllIcons ? APP_ICON_REGISTRY : APP_ICON_REGISTRY.slice(0, 8);
   return (
@@ -104,38 +118,64 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
           <motion.div
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
-            exit={{ y: '100%' }}
+            exit={{
+              y: '100%',
+              transition: {
+                duration: settings.liteEffectsMode ? 0.14 : 0.22,
+                ease: [0.32, 0.72, 0, 1],
+              },
+            }}
             transition={
               settings.liteEffectsMode
                 ? { duration: 0.16, ease: [0.16, 1, 0.3, 1] }
-                : { type: 'spring', damping: 38, stiffness: 460, mass: 0.85 }
+                : SPRING_SHEET
             }
+            drag={settings.liteEffectsMode ? false : 'y'}
+            dragListener={false}
+            dragControls={dragControls}
+            dragConstraints={{ top: 0, bottom: 360 }}
+            dragSnapToOrigin
+            dragElastic={{ top: 0.04, bottom: 0.2 }}
+            onDragEnd={(_, info) => {
+              if (shouldDismissSheetDrag(info.offset.y, info.velocity.y)) {
+                onClose();
+              }
+            }}
             role="dialog"
             aria-label="Skins and settings"
-            className={`relative z-10 w-full rounded-t-[26px] shadow-2xl flex flex-col max-h-[84%] transition-colors duration-200 will-change-transform ${
+            className={`relative z-10 w-full rounded-t-[26px] shadow-2xl flex flex-col max-h-[84%] will-change-transform ${
               skin.isBlueprint ? 'bg-blueprint-grid' : ''
             }`}
             style={{ backgroundColor: skin.sheetBg, color: skin.ink }}
           >
-            {/* Drag Handle */}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close skins and settings"
-              className="w-full pt-3 pb-1 flex justify-center cursor-pointer shrink-0"
+            {/* Drag Handle + Header */}
+            <div
+              onPointerDown={(e) => {
+                if (!settings.liteEffectsMode) dragControls.start(e);
+              }}
+              className="touch-none shrink-0"
             >
-              <span
-                className="w-10 h-1 rounded-full opacity-25"
-                style={{ backgroundColor: skin.ink }}
-              />
-            </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close skins and settings"
+                className="w-full pt-3 pb-1.5 flex justify-center cursor-pointer shrink-0"
+              >
+                <span
+                  className="w-10 h-1 rounded-full opacity-25"
+                  style={{ backgroundColor: skin.ink }}
+                />
+              </button>
+
+              <div className="px-5 pt-1 pb-2.5">
+                <h2 className="font-condensed text-[20px] font-bold tracking-wide uppercase">
+                  SKINS
+                </h2>
+              </div>
+            </div>
 
             {/* Scrollable Body */}
-            <div className="flex-1 overflow-y-auto px-5 pb-[max(32px,env(safe-area-inset-bottom))] pt-2 no-scrollbar">
-              {/* SKINS HEADER */}
-              <h2 className="font-condensed text-[20px] font-bold tracking-wide uppercase mb-3">
-                SKINS
-              </h2>
+            <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(32px,env(safe-area-inset-bottom))] pt-1 no-scrollbar">
 
               {/* 5 Core Skins Grid (SYSTEM + 4 Originals) */}
               <div className="grid grid-cols-5 gap-1.5 mb-4">
@@ -236,14 +276,17 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
               </div>
 
               {/* SKIN STORE BANNER */}
-              <button
-                type="button"
+              <GlassButton
+                size="lg"
+                material="tinted"
+                optics={{ mirror: 0, cursorLight: false }}
+                glassDisabled={settings.liteEffectsMode}
                 onClick={onOpenStore}
-                className="w-full rounded-2xl p-3.5 mb-5 flex items-center justify-between cursor-pointer active:scale-[0.985] transition-transform text-left"
-                style={{ backgroundColor: skin.cardBg }}
+                className="w-full !h-auto !rounded-2xl !p-3.5 mb-5 flex items-center !justify-between text-left"
+                style={{ backgroundColor: skin.cardBg, color: skin.ink }}
                 data-testid="open-skin-store-btn"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 min-w-0">
                   {/* Mini stacked preview tiles (Vice VI, Reckoning, Mirage) */}
                   <div className="relative w-14 h-10 shrink-0">
                     <div className="absolute left-0 top-1 w-7 h-8 rounded-md bg-[#3D1508] border border-amber-400/35 rotate-[-8deg] flex items-center justify-center text-[8px] font-bold text-[#FF922E]">
@@ -257,20 +300,20 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     </div>
                   </div>
 
-                  <div>
+                  <div className="min-w-0 text-left">
                     <div className="flex items-center gap-2">
                       <span className="font-condensed text-[17px] font-bold tracking-wide uppercase">
                         SKIN STORE
                       </span>
                     </div>
-                    <div className="text-[11px] font-medium" style={{ color: skin.inkMuted }}>
+                    <div className="text-[11px] font-medium truncate" style={{ color: skin.inkMuted }}>
                       Core, System Wallpaper, Vice VI & Editions
                     </div>
                   </div>
                 </div>
 
                 <ChevronRight className="w-4 h-4 shrink-0" style={{ color: skin.inkMuted }} />
-              </button>
+              </GlassButton>
 
               {/* DEDICATED APP ICON / LAUNCHER LOGO SECTION */}
               <SectionLabel label="APP ICON" color={skin.inkMuted} />
@@ -298,23 +341,37 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
+                  <GlassButton
+                    size="sm"
+                    material="clear"
+                    tint={skin.isDark ? 0.45 : 0.65}
+                    optics={{
+                      tintColor: skin.isDark ? '#1e293b' : '#e8f0fe',
+                      refraction: 0.3,
+                      borderColor: skin.accent,
+                      borderAlpha: 0.25,
+                      mirror: 0,
+                      cursorLight: false,
+                    }}
+                    glassDisabled={settings.liteEffectsMode}
+                    icon={
+                      showAllIcons ? (
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      )
+                    }
+                    iconPosition="end"
                     onClick={() => setShowAllIcons((v) => !v)}
-                    className="min-h-[36px] px-2.5 py-1.5 rounded-xl font-condensed text-[11px] font-bold tracking-wider uppercase flex items-center gap-1 cursor-pointer shrink-0 active:scale-95 transition-transform"
+                    className="!h-9 !px-3 rounded-xl font-condensed text-[11px] font-bold tracking-wider uppercase shrink-0"
                     style={{
                       backgroundColor: skin.accentSoft,
                       color: skin.accent,
                     }}
                     data-testid="toggle-more-icons-btn"
                   >
-                    <span>{showAllIcons ? 'LESS' : `ALL ${APP_ICON_REGISTRY.length}`}</span>
-                    {showAllIcons ? (
-                      <ChevronUp className="w-3.5 h-3.5" />
-                    ) : (
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    )}
-                  </button>
+                    {showAllIcons ? 'LESS' : `ALL ${APP_ICON_REGISTRY.length}`}
+                  </GlassButton>
                 </div>
 
                 <div className="grid grid-cols-4 gap-2">
@@ -365,192 +422,282 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
               {/* LOOK SECTION */}
               <SectionLabel label="LOOK" color={skin.inkMuted} />
               <div
-                className="rounded-2xl p-4 mb-5 flex flex-col gap-3.5"
-                style={{ backgroundColor: skin.cardBg }}
+                className="rounded-2xl p-4 mb-5 flex flex-col gap-2 contain-card"
+                style={
+                  {
+                    backgroundColor: skin.cardBg,
+                    '--glass-surface': skin.cardBg,
+                  } as React.CSSProperties
+                }
               >
-                <ToggleRow
+                <div ref={darkSwitchRef}>
+                  <SettingToggleRow
+                    icon={<Moon className="w-4 h-4" />}
+                    label="DARK MODE"
+                    description={skin.isDark ? 'Deep obsidian palette active' : 'Crisp daylight palette active'}
+                    checked={skin.isDark}
+                    onChange={() => {
+                      const switchEl =
+                        darkSwitchRef.current?.querySelector('[role="switch"]') ??
+                        darkSwitchRef.current;
+                      onToggleColorMode(switchEl);
+                    }}
+                    skin={skin}
+                    testId="toggle-dark-mode"
+                  />
+                </div>
+                <SettingToggleRow
                   icon={<Contrast className="w-4 h-4" />}
-                  title="SYNC OS DARK MODE"
-                  subtitle="Match Material 3 palette to system theme"
+                  label="SYNC OS DARK MODE"
+                  description="Match Material 3 palette to system theme"
                   checked={settings.syncSystemColorMode}
                   onChange={(v) => onUpdateSettings({ syncSystemColorMode: v })}
                   skin={skin}
+                  testId="toggle-sync-os-dark-mode"
                 />
-                <ToggleRow
+                <SettingToggleRow
+                  icon={<Droplets className="w-4 h-4" />}
+                  label="LIQUID GLASS"
+                  description="Glass surfaces (toggles, sliders & = stay glass)"
+                  checked={settings.liquidGlass}
+                  onChange={(v) => onUpdateSettings({ liquidGlass: v })}
+                  skin={skin}
+                  testId="toggle-liquid-glass"
+                />
+                <SettingToggleRow
                   icon={<Type className="w-4 h-4" />}
-                  title="LEGACY FONT"
-                  subtitle="Numbers from before 1.6.1"
+                  label="LEGACY FONT"
+                  description="Numbers from before 1.6.1"
                   checked={settings.legacyFont}
                   onChange={(v) => onUpdateSettings({ legacyFont: v })}
                   skin={skin}
+                  testId="toggle-legacy-font"
                 />
-                <ToggleRow
+                <SettingToggleRow
                   icon={<PlayCircle className="w-4 h-4" />}
-                  title="LAUNCH ANIMATION"
-                  subtitle="The intro when EssentialCalc opens"
+                  label="LAUNCH ANIMATION"
+                  description="The intro when EssentialCalc opens"
                   checked={settings.launchAnimation}
                   onChange={(v) => onUpdateSettings({ launchAnimation: v })}
                   skin={skin}
+                  testId="toggle-launch-animation"
                 />
-                <ToggleRow
+                <SettingToggleRow
                   icon={<Maximize className="w-4 h-4" />}
-                  title="FULLSCREEN MODE"
-                  subtitle="Hide status & system navigation bars"
+                  label="FULLSCREEN MODE"
+                  description="Hide status & system navigation bars"
                   checked={settings.immersiveFullscreen}
                   onChange={(v) => onUpdateSettings({ immersiveFullscreen: v })}
                   skin={skin}
+                  testId="toggle-fullscreen-mode"
                 />
               </div>
 
               {/* CALCULATOR SECTION */}
               <SectionLabel label="CALCULATOR" color={skin.inkMuted} />
               <div
-                className="rounded-2xl p-4 mb-5 flex flex-col gap-3.5"
-                style={{ backgroundColor: skin.cardBg }}
+                className="rounded-2xl p-4 mb-5 flex flex-col gap-2 contain-card"
+                style={
+                  {
+                    backgroundColor: skin.cardBg,
+                    '--glass-surface': skin.cardBg,
+                  } as React.CSSProperties
+                }
               >
-                <ToggleRow
+                <SettingToggleRow
                   icon={<Sigma className="w-4 h-4" />}
-                  title="SCIENTIFIC & CONVERTER"
-                  subtitle="Scientific keys and converter"
+                  label="SCIENTIFIC & CONVERTER"
+                  description="Scientific keys and converter"
                   checked={settings.scientificAndConverter}
                   onChange={(v) => onUpdateSettings({ scientificAndConverter: v })}
                   skin={skin}
+                  testId="toggle-sci-converter"
                 />
-                <ToggleRow
+                <SettingToggleRow
                   icon={<Eye className="w-4 h-4" />}
-                  title="LIVE PREVIEW ON TOP"
-                  subtitle="Shows the answer as you type"
+                  label="LIVE PREVIEW ON TOP"
+                  description="Shows the answer as you type"
                   checked={settings.livePreviewOnTop}
                   onChange={(v) => onUpdateSettings({ livePreviewOnTop: v })}
                   skin={skin}
+                  testId="toggle-live-preview"
                 />
-                <ToggleRow
+                <SettingToggleRow
                   icon={<Divide className="w-4 h-4" />}
-                  title="FRACTION OUTPUT"
-                  subtitle="Show simplest fraction for decimal results"
+                  label="FRACTION OUTPUT"
+                  description="Show simplest fraction for decimal results"
                   checked={settings.showFractionOutput}
                   onChange={(v) => onUpdateSettings({ showFractionOutput: v })}
                   skin={skin}
+                  testId="toggle-fraction-output"
                 />
               </div>
 
               {/* SOUND & TOUCH SECTION */}
               <SectionLabel label="SOUND & TOUCH" color={skin.inkMuted} />
               <div
-                className="rounded-2xl p-4 mb-5 flex flex-col gap-4"
-                style={{ backgroundColor: skin.cardBg }}
+                className="rounded-2xl p-4 mb-5 flex flex-col gap-3.5 contain-card"
+                style={
+                  {
+                    backgroundColor: skin.cardBg,
+                    '--glass-surface': skin.cardBg,
+                  } as React.CSSProperties
+                }
               >
                 <div>
-                  <ToggleRow
+                  <SettingToggleRow
                     icon={<Volume2 className="w-4 h-4" />}
-                    title="SOUND EFFECTS"
-                    subtitle="Follows your media volume"
+                    label="SOUND EFFECTS"
+                    description="Follows your media volume"
                     checked={settings.soundEffects}
                     onChange={(v) => onUpdateSettings({ soundEffects: v })}
                     skin={skin}
+                    testId="toggle-sound-effects"
                   />
-                  <div className="flex items-center gap-3 mt-3 pl-7">
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={settings.soundVolume}
-                      aria-label="Sound effects volume"
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        onUpdateSettings({ soundVolume: val });
-                        onVolumePreview(val);
-                      }}
-                      className="pop-slider flex-1"
-                      style={
-                        {
-                          '--slider-accent': skin.accent,
-                          '--slider-thumb-ring': skin.sheetBg,
-                          background: `linear-gradient(to right, ${skin.accent} ${settings.soundVolume}%, ${skin.toggleOffBg} ${settings.soundVolume}%)`,
-                        } as React.CSSProperties
-                      }
-                    />
-                    <span
-                      className="text-[11px] font-semibold tabular-nums w-9 text-right"
-                      style={{ color: skin.inkMuted }}
-                    >
-                      {settings.soundVolume}%
-                    </span>
+                  <div className="mt-2.5 pl-7" data-testid="slider-sound-volume">
+                    <SettingSliderRow skin={skin}>
+                      <RangeSlider
+                        label="SOUND VOLUME"
+                        value={settings.soundVolume}
+                        min={0}
+                        max={100}
+                        step={1}
+                        onChange={(val) => {
+                          onUpdateSettings({ soundVolume: val });
+                          const now = performance.now();
+                          if (now - lastSoundPreviewAtRef.current >= 70) {
+                            lastSoundPreviewAtRef.current = now;
+                            onVolumePreview(val);
+                          }
+                        }}
+                        theme={skin.isDark ? 'dark' : 'light'}
+                        color={skin.accent}
+                        startIcon="minus"
+                        endIcon="volume"
+                      />
+                    </SettingSliderRow>
                   </div>
 
-                  {/* Sound Profile Pills (Core + Vice VI + Dunesday) */}
-                  <div className="flex flex-wrap gap-1.5 mt-3 pl-1">
-                    {SOUND_PROFILES_LIST.map((prof) => {
-                      const active = settings.soundProfile === prof;
-                      return (
-                        <button
-                          key={prof}
-                          type="button"
-                          onClick={() => {
-                            onUpdateSettings({ soundProfile: prof });
-                            onVolumePreview(settings.soundVolume, prof);
-                          }}
-                          className="min-h-[34px] py-1.5 px-2.5 rounded-xl font-condensed text-[11px] font-bold tracking-wider uppercase cursor-pointer transition-[transform,background-color,border-color,color] duration-150 active:scale-95"
-                          style={{
-                            backgroundColor: active ? skin.sheetBg : 'transparent',
-                            color: active ? skin.accent : skin.inkMuted,
-                            border: `1.5px solid ${active ? skin.accent : skin.divider}`,
-                          }}
-                        >
-                          {SOUND_PROFILE_LABELS[prof]}
-                        </button>
-                      );
-                    })}
+                  {/* Sound Profile GlassButtonGroups (Core + Theme Editions) */}
+                  <div className="mt-3 pl-1">
+                    <GlassButtonGroup
+                      aria-label="Sound profiles"
+                      className="flex-wrap gap-1.5"
+                    >
+                      <GlassButtonGroup
+                        size="xs"
+                        material="clear"
+                        tint={skin.isDark ? 0.4 : 0.62}
+                        optics={{
+                          tintColor: skin.isDark ? '#181922' : '#ffffff',
+                          borderColor: skin.isDark ? '#ffffff' : '#0f172a',
+                          borderAlpha: skin.isDark ? 0.14 : 0.08,
+                          mirror: 0,
+                          cursorLight: false,
+                        }}
+                        glassDisabled={settings.liteEffectsMode}
+                      >
+                        {(['pop', 'mellow', 'typewriter'] as SoundProfile[]).map((prof) => {
+                          const active = settings.soundProfile === prof;
+                          return (
+                            <GlassButtonGroupItem
+                              key={prof}
+                              active={active}
+                              activeStyle={{
+                                backgroundColor: skin.sheetBg,
+                                color: skin.accent,
+                              }}
+                              onClick={() => {
+                                onUpdateSettings({ soundProfile: prof });
+                                onVolumePreview(settings.soundVolume, prof);
+                              }}
+                              className="!px-2.5 font-condensed text-[11px] font-bold tracking-wider uppercase"
+                              style={!active ? { color: skin.inkMuted } : undefined}
+                            >
+                              {SOUND_PROFILE_LABELS[prof]}
+                            </GlassButtonGroupItem>
+                          );
+                        })}
+                      </GlassButtonGroup>
+
+                      <GlassButtonGroup
+                        size="xs"
+                        material="clear"
+                        tint={skin.isDark ? 0.4 : 0.62}
+                        optics={{
+                          tintColor: skin.isDark ? '#181922' : '#ffffff',
+                          borderColor: skin.isDark ? '#ffffff' : '#0f172a',
+                          borderAlpha: skin.isDark ? 0.14 : 0.08,
+                          mirror: 0,
+                          cursorLight: false,
+                        }}
+                        glassDisabled={settings.liteEffectsMode}
+                      >
+                        {(['vice6', 'reckoning', 'mirage'] as SoundProfile[]).map((prof) => {
+                          const active = settings.soundProfile === prof;
+                          return (
+                            <GlassButtonGroupItem
+                              key={prof}
+                              active={active}
+                              activeStyle={{
+                                backgroundColor: skin.sheetBg,
+                                color: skin.accent,
+                              }}
+                              onClick={() => {
+                                onUpdateSettings({ soundProfile: prof });
+                                onVolumePreview(settings.soundVolume, prof);
+                              }}
+                              className="!px-2.5 font-condensed text-[11px] font-bold tracking-wider uppercase"
+                              style={!active ? { color: skin.inkMuted } : undefined}
+                            >
+                              {SOUND_PROFILE_LABELS[prof]}
+                            </GlassButtonGroupItem>
+                          );
+                        })}
+                      </GlassButtonGroup>
+                    </GlassButtonGroup>
                   </div>
                   <p className="text-[11px] mt-2 pl-1" style={{ color: skin.inkMuted }}>
                     {SOUND_DESCRIPTIONS[settings.soundProfile] || SOUND_DESCRIPTIONS.pop}
                   </p>
                 </div>
 
-                <div className="pt-3" style={{ borderTop: `1px solid ${skin.divider}` }}>
-                  <ToggleRow
+                <div className="pt-2.5" style={{ borderTop: `1px solid ${skin.divider}` }}>
+                  <SettingToggleRow
                     icon={<Vibrate className="w-4 h-4" />}
-                    title="HAPTIC FEEDBACK"
+                    label="HAPTIC FEEDBACK"
                     checked={settings.hapticFeedback}
                     onChange={(v) => onUpdateSettings({ hapticFeedback: v })}
                     skin={skin}
+                    testId="toggle-haptic-feedback"
                   />
-                  <div className="flex items-center gap-3 mt-2.5 pl-7">
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={settings.hapticIntensity}
-                      aria-label="Haptic feedback intensity"
-                      onChange={(e) =>
-                        onUpdateSettings({ hapticIntensity: Number(e.target.value) })
-                      }
-                      className="pop-slider flex-1"
-                      style={
-                        {
-                          '--slider-accent': skin.accent,
-                          '--slider-thumb-ring': skin.sheetBg,
-                          background: `linear-gradient(to right, ${skin.accent} ${settings.hapticIntensity}%, ${skin.toggleOffBg} ${settings.hapticIntensity}%)`,
-                        } as React.CSSProperties
-                      }
-                    />
-                    <span
-                      className="text-[11px] font-semibold tabular-nums w-9 text-right"
-                      style={{ color: skin.inkMuted }}
-                    >
-                      {settings.hapticIntensity}%
-                    </span>
+                  <div className="mt-2 pl-7" data-testid="slider-haptic-intensity">
+                    <SettingSliderRow skin={skin}>
+                      <RangeSlider
+                        label="HAPTIC INTENSITY"
+                        value={settings.hapticIntensity}
+                        min={0}
+                        max={100}
+                        step={1}
+                        onChange={(val) => onUpdateSettings({ hapticIntensity: val })}
+                        theme={skin.isDark ? 'dark' : 'light'}
+                        color={skin.accent}
+                        startIcon="minus"
+                        endIcon="plus"
+                      />
+                    </SettingSliderRow>
                   </div>
                 </div>
 
-                <div className="pt-3" style={{ borderTop: `1px solid ${skin.divider}` }}>
-                  <ToggleRow
+                <div className="pt-2.5" style={{ borderTop: `1px solid ${skin.divider}` }}>
+                  <SettingToggleRow
                     icon={<Zap className="w-4 h-4" />}
-                    title="LITE EFFECTS MODE"
-                    subtitle="Calmer motion, saves battery"
+                    label="LITE EFFECTS MODE"
+                    description="Calmer motion, saves battery"
                     checked={settings.liteEffectsMode}
                     onChange={(v) => onUpdateSettings({ liteEffectsMode: v })}
                     skin={skin}
+                    testId="toggle-lite-effects"
                   />
                 </div>
               </div>
@@ -558,16 +705,22 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
               {/* UPDATES SECTION */}
               <SectionLabel label="UPDATES" color={skin.inkMuted} />
               <div
-                className="rounded-2xl p-4 mb-5 flex flex-col gap-3.5"
-                style={{ backgroundColor: skin.cardBg }}
+                className="rounded-2xl p-4 mb-5 flex flex-col gap-2.5 contain-card"
+                style={
+                  {
+                    backgroundColor: skin.cardBg,
+                    '--glass-surface': skin.cardBg,
+                  } as React.CSSProperties
+                }
               >
-                <ToggleRow
+                <SettingToggleRow
                   icon={<RefreshCw className={`w-4 h-4 ${updateChecking ? 'animate-spin' : ''}`} />}
-                  title="AUTO-CHECK UPDATES"
-                  subtitle="Notify when a newer release is available"
+                  label="AUTO-CHECK UPDATES"
+                  description="Notify when a newer release is available"
                   checked={settings.autoCheckUpdates}
                   onChange={(v) => onUpdateSettings({ autoCheckUpdates: v })}
                   skin={skin}
+                  testId="toggle-auto-updates"
                 />
 
                 <ActionRow
@@ -585,6 +738,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                         : onCheckUpdates
                   }
                   skin={skin}
+                  liteEffectsMode={settings.liteEffectsMode}
                 />
               </div>
 
@@ -605,6 +759,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   actionLabel={newsprintUnlocked ? 'VIEW' : 'OPEN'}
                   onAction={onOpenDetectiveCase}
                   skin={skin}
+                  liteEffectsMode={settings.liteEffectsMode}
                 />
                 <ActionRow
                   icon={<Lightbulb className="w-4 h-4" />}
@@ -612,6 +767,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   actionLabel="RESET"
                   onAction={onResetTips}
                   skin={skin}
+                  liteEffectsMode={settings.liteEffectsMode}
                 />
               </div>
 
@@ -698,57 +854,63 @@ const SectionLabel: React.FC<{ label: string; color: string }> = ({ label, color
   </div>
 );
 
-interface ToggleRowProps {
+interface SettingToggleRowProps {
   icon: React.ReactNode;
-  title: string;
-  subtitle?: string;
+  label: string;
+  description?: string;
   checked: boolean;
-  onChange: (next: boolean) => void;
+  onChange: (checked: boolean) => void;
   skin: SkinTheme;
+  testId: string;
 }
 
-const ToggleRow: React.FC<ToggleRowProps> = ({
+const SettingToggleRow: React.FC<SettingToggleRowProps> = ({
   icon,
-  title,
-  subtitle,
+  label,
+  description,
   checked,
   onChange,
   skin,
+  testId,
 }) => (
-  <div className="flex items-center justify-between gap-3">
-    <div className="flex items-center gap-3 min-w-0">
-      <span className="shrink-0" style={{ color: skin.inkMuted }}>
-        {icon}
-      </span>
-      <div className="min-w-0">
-        <div className="font-condensed text-[14px] font-bold tracking-wide uppercase leading-tight">
-          {title}
-        </div>
-        {subtitle && (
-          <div className="text-[11px] truncate" style={{ color: skin.inkMuted }}>
-            {subtitle}
-          </div>
-        )}
-      </div>
-    </div>
+  <div
+    className="flex items-center gap-3 w-full min-h-[44px] [&>div]:flex-1 [&>div]:min-w-0 [&>div]:justify-between [&>div>label]:min-w-0 [&>div>label]:flex-1 [&>div>label>span:first-child]:font-condensed [&>div>label>span:first-child]:text-[14px] [&>div>label>span:first-child]:font-bold [&>div>label>span:first-child]:tracking-wide [&>div>label>span:first-child]:uppercase [&>div>label>span:first-child]:leading-tight [&>div>label>span:first-child]:text-(--lg-ink) [&>div>label>span:nth-child(2)]:text-[11px] [&>div>label>span:nth-child(2)]:leading-snug [&>div>label>span:nth-child(2)]:text-(--lg-muted)"
+    style={
+      {
+        '--lg-ink': skin.ink,
+        '--lg-muted': skin.inkMuted,
+      } as React.CSSProperties
+    }
+    data-testid={testId}
+  >
+    <span className="shrink-0" style={{ color: skin.inkMuted }}>
+      {icon}
+    </span>
+    <Switch
+      label={label}
+      description={description}
+      labelSide="left"
+      checked={checked}
+      onChange={onChange}
+      theme={skin.isDark ? 'dark' : 'light'}
+      color={skin.accent}
+    />
+  </div>
+);
 
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={title}
-      onClick={() => onChange(!checked)}
-      className="relative w-11 h-6 rounded-full transition-colors duration-200 cursor-pointer shrink-0"
-      style={{
-        backgroundColor: checked ? skin.accent : skin.toggleOffBg,
-      }}
-    >
-      <motion.span
-        animate={{ x: checked ? 20 : 0 }}
-        transition={{ type: 'spring', stiffness: 620, damping: 32, mass: 0.7 }}
-        className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm"
-      />
-    </button>
+const SettingSliderRow: React.FC<{
+  skin: SkinTheme;
+  children: React.ReactNode;
+}> = ({ skin, children }) => (
+  <div
+    className="w-full [&>div]:max-w-none [&>div>div:first-child>label]:font-condensed [&>div>div:first-child>label]:text-[11px] [&>div>div:first-child>label]:font-bold [&>div>div:first-child>label]:tracking-wider [&>div>div:first-child>label]:uppercase [&>div>div:first-child>label]:text-(--lg-muted) [&>div>div:first-child>span]:text-[11px] [&>div>div:first-child>span]:font-semibold [&>div>div:first-child>span]:tabular-nums [&>div>div:first-child>span]:text-(--lg-muted) [&>div>div:last-child]:text-(--lg-muted)"
+    style={
+      {
+        '--lg-muted': skin.inkMuted,
+      } as React.CSSProperties
+    }
+  >
+    {children}
   </div>
 );
 
@@ -759,6 +921,7 @@ interface ActionRowProps {
   actionLabel: string;
   onAction: () => void;
   skin: SkinTheme;
+  liteEffectsMode?: boolean;
 }
 
 const ActionRow: React.FC<ActionRowProps> = ({
@@ -768,6 +931,7 @@ const ActionRow: React.FC<ActionRowProps> = ({
   actionLabel,
   onAction,
   skin,
+  liteEffectsMode = false,
 }) => (
   <div className="flex items-center justify-between gap-3">
     <div className="flex items-center gap-3 min-w-0">
@@ -785,13 +949,17 @@ const ActionRow: React.FC<ActionRowProps> = ({
         )}
       </div>
     </div>
-    <button
-      type="button"
+    <GlassButton
+      size="sm"
+      material="clear"
+      tint={0.2}
+      optics={{ mirror: 0, cursorLight: false }}
+      glassDisabled={liteEffectsMode}
       onClick={onAction}
-      className="min-h-[36px] px-2 -mr-2 font-condensed text-[13px] font-bold tracking-wider uppercase cursor-pointer active:scale-95 transition-transform shrink-0"
+      className="!h-9 !px-3 -mr-1 font-condensed text-[12px] font-bold tracking-wider uppercase shrink-0"
       style={{ color: skin.accent }}
     >
       {actionLabel}
-    </button>
+    </GlassButton>
   </div>
 );

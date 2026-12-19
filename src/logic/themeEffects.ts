@@ -254,3 +254,101 @@ export function computeDisplayTiltEffect({
   };
 }
 
+export const THEME_SWEEP_COLORS_TO_DARK = ['#1d4ed8', '#2563eb', '#60a5fa', '#e0f2fe'] as const;
+export const THEME_SWEEP_COLORS_TO_LIGHT = ['#ea580c', '#f59e0b', '#fcd34d', '#fef9c3'] as const;
+export const ANSWER_SWEEP_COLORS = ['#009646', '#35ba00', '#8ceb5a', '#c4ff78'] as const;
+export const BLUEPRINT_ANSWER_SWEEP_COLORS = ['#2563eb', '#60a5fa', '#93c5fd', '#ffffff'] as const;
+
+export function resolveEffectiveColorMode(
+  colorModeOverride: 'light' | 'dark' | null | undefined,
+  syncSystemColorMode: boolean,
+  systemPrefersDark: boolean,
+): 'light' | 'dark' {
+  if (colorModeOverride === 'light' || colorModeOverride === 'dark') {
+    return colorModeOverride;
+  }
+  return syncSystemColorMode && systemPrefersDark ? 'dark' : 'light';
+}
+
+export interface ToggleColorModeInput {
+  currentSkin: SkinId;
+  isCurrentlyDark: boolean;
+  lastLightSkin?: SkinId;
+  lastDarkSkin?: SkinId;
+  newsprintUnlocked: boolean;
+  isSkinDark: (id: SkinId) => boolean;
+}
+
+export interface ToggleColorModePatch {
+  skin: SkinId;
+  colorModeOverride: 'light' | 'dark';
+  lastLightSkin?: SkinId;
+  lastDarkSkin?: SkinId;
+}
+
+export function resolveToggleColorModePatch({
+  currentSkin,
+  isCurrentlyDark,
+  lastLightSkin,
+  lastDarkSkin,
+  newsprintUnlocked,
+  isSkinDark,
+}: ToggleColorModeInput): ToggleColorModePatch {
+  const targetDark = !isCurrentlyDark;
+  const targetMode: 'light' | 'dark' = targetDark ? 'dark' : 'light';
+
+  if (currentSkin === 'dynaprint') {
+    return {
+      skin: 'dynaprint',
+      colorModeOverride: targetMode,
+      lastLightSkin: targetDark ? 'dynaprint' : lastLightSkin,
+      lastDarkSkin: targetDark ? lastDarkSkin : 'dynaprint',
+    };
+  }
+
+  if (targetDark) {
+    const nextDark =
+      lastDarkSkin && VALID_SKINS.has(lastDarkSkin) && (lastDarkSkin === 'dynaprint' || isSkinDark(lastDarkSkin))
+        ? lastDarkSkin
+        : 'dynaprint';
+    return {
+      skin: nextDark,
+      colorModeOverride: 'dark',
+      lastLightSkin: currentSkin,
+      lastDarkSkin,
+    };
+  }
+
+  const canUseLastLight =
+    lastLightSkin &&
+    VALID_SKINS.has(lastLightSkin) &&
+    (lastLightSkin === 'dynaprint' || !isSkinDark(lastLightSkin)) &&
+    (lastLightSkin !== 'newsprint' || newsprintUnlocked);
+
+  return {
+    skin: canUseLastLight ? lastLightSkin : 'dynaprint',
+    colorModeOverride: 'light',
+    lastLightSkin,
+    lastDarkSkin: currentSkin,
+  };
+}
+
+export type GlassTargetKind = 'chrome' | 'switch' | 'slider' | 'equals';
+
+export function resolveGlassSurfaceDisabled({
+  target,
+  liquidGlass,
+  liteEffectsMode,
+}: {
+  target: GlassTargetKind;
+  liquidGlass: boolean;
+  liteEffectsMode: boolean;
+}): boolean {
+  if (target === 'switch' || target === 'slider') {
+    return false;
+  }
+  if (target === 'equals') {
+    return liteEffectsMode;
+  }
+  return liteEffectsMode || !liquidGlass;
+}

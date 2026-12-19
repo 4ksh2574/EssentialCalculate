@@ -233,15 +233,13 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
   const extrudedShadowOpacity = isMuted ? 0.62 : skin.isDark ? 0.9 : 0.86;
 
   // Trigger clean CSS answer impact on '='; regular typing animates only newly entering digits
-  const showEvalImpact = !liteEffectsMode && isEvaluated && evaluateTick > 0 && !isMuted;
-  const impactKey = showEvalImpact ? `eval-${evaluateTick}` : 'active';
+  const showEvalImpact = false;
+  const impactKey = 'active';
   const impactClass = isHeadline
     ? liteEffectsMode
       ? ''
       : 'anim-headline-pop'
-    : showEvalImpact
-      ? 'anim-answer-impact'
-      : '';
+    : '';
 
   const fallbackStyle = fallbackTilt
     ? ({
@@ -377,11 +375,8 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
     const wordDx = (baseShadowDx * 0.72).toFixed(1);
     const wordDy = (baseShadowDy * 0.72).toFixed(1);
     const shadowOffset = `${wordDx}px ${wordDy}px 0px`;
-    const wordImpactClass = showEvalImpact
-      ? 'anim-answer-impact'
-      : !liteEffectsMode && replaceTick > 0 && !isMuted
-        ? 'anim-digit-pop'
-        : '';
+    const wordImpactClass =
+      !liteEffectsMode && replaceTick > 0 && !isMuted && !isEvaluated ? 'anim-digit-pop' : '';
     return (
       <div
         className={`flex items-center justify-center select-none overflow-hidden px-2 ${
@@ -394,7 +389,7 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
         }}
       >
         <span
-          key={showEvalImpact ? `eval-${evaluateTick}` : `word-${replaceTick}`}
+          key={`word-${replaceTick}`}
           className={`tabular-nums font-bold tracking-tight leading-tight inline-block text-center break-words ${wordImpactClass}`}
           style={{
             fontFamily,
@@ -479,8 +474,8 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
           style={{
             transform: `translate3d(${centeredX}px, ${centeredY}px, 0) scale(${scale})`,
             transformOrigin: '0 0',
-            transition: liteEffectsMode
-              ? 'transform 60ms linear'
+            transition: liteEffectsMode || isEvaluated
+              ? 'none'
               : 'transform 105ms cubic-bezier(0.22, 1, 0.36, 1)',
           }}
         >
@@ -492,18 +487,21 @@ export const DotMatrixDisplay: React.FC<DotMatrixDisplayProps> = React.memo(({
               transformOrigin: `${totalWidth / 2}px ${baselineY - glyphVisualH / 2}px`,
             }}
           >
-            {slots.map((slot) => (
+            {slots.map((slot, idx) => (
               <g
                 key={`${legacyFont ? 'L' : 'C'}-${replacePrefix}${slot.stableKey}`}
                 style={{
                   transform: `translate3d(${slot.cx}px, 0, 0)`,
-                  transition: liteEffectsMode
-                    ? 'transform 60ms linear'
+                  transition: liteEffectsMode || isEvaluated
+                    ? 'none'
                     : 'transform 105ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               >
                 <g
-                  className={liteEffectsMode || isMuted ? undefined : 'anim-digit-pop'}
+                  key="live"
+                  className={
+                    liteEffectsMode || isMuted || isEvaluated ? undefined : 'anim-digit-pop'
+                  }
                   style={{
                     transformOrigin: `0px ${baselineY - glyphVisualH / 2}px`,
                   }}

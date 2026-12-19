@@ -75,6 +75,9 @@ export function readNativeLauncherIcon(): AppIconId | null {
 export function applyNativeLauncherIcon(appIcon: AppIconId): boolean {
   if (typeof window === 'undefined') return false;
   try {
+    if (readNativeLauncherIcon() === appIcon) {
+      return false;
+    }
     const bridge = window.EssentialLauncher;
     if (bridge?.setLauncherIcon) {
       const result = bridge.setLauncherIcon(appIcon);

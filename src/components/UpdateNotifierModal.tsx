@@ -1,6 +1,7 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, Download, Sparkles, X } from 'lucide-react';
+import { GlassButton } from '@/components/liquid-glass';
 import { SkinTheme } from '../types/calculator';
 import { UpdateReleaseInfo, formatBytes } from '../logic/updates';
 
@@ -55,15 +56,16 @@ export const UpdateNotifierModal: React.FC<UpdateNotifierModalProps> = ({
                   </div>
                 </div>
               </div>
-              <button
-                type="button"
+              <GlassButton
+                size="sm"
+                material="clear"
+                tint={0.2}
+                icon={<X className="w-4 h-4" />}
                 onClick={onClose}
                 aria-label="Dismiss update notification"
-                className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer shrink-0"
-                style={{ backgroundColor: skin.cardBg }}
-              >
-                <X className="w-4 h-4" />
-              </button>
+                className="!size-8 shrink-0"
+                style={{ color: skin.ink }}
+              />
             </div>
 
             {/* Version transition strip */}
@@ -98,24 +100,27 @@ export const UpdateNotifierModal: React.FC<UpdateNotifierModalProps> = ({
 
             {/* Confirm / Dismiss actions */}
             <div className="flex items-center gap-2">
-              <button
-                type="button"
+              <GlassButton
+                size="lg"
+                material="tinted"
+                icon={<Download className="w-4 h-4" />}
                 onClick={() => onConfirmDownload(release)}
                 data-testid="confirm-update-download"
-                className="flex-1 py-3 px-4 rounded-xl font-condensed text-[15px] font-bold tracking-wider uppercase flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-transform"
+                className="flex-1 !h-11 rounded-xl font-condensed text-[15px] font-bold tracking-wider uppercase"
                 style={{ backgroundColor: skin.accent, color: skin.accentText }}
               >
-                <Download className="w-4 h-4" />
-                <span>DOWNLOAD {release.tag}</span>
-              </button>
-              <button
-                type="button"
+                DOWNLOAD {release.tag}
+              </GlassButton>
+              <GlassButton
+                size="lg"
+                material="clear"
+                tint={0.22}
                 onClick={onClose}
-                className="px-4 py-3 rounded-xl font-condensed text-[14px] font-bold tracking-wider uppercase cursor-pointer active:scale-[0.98] transition-transform"
-                style={{ backgroundColor: skin.cardBg, color: skin.ink }}
+                className="!h-11 !px-4 rounded-xl font-condensed text-[14px] font-bold tracking-wider uppercase"
+                style={{ color: skin.ink }}
               >
                 LATER
-              </button>
+              </GlassButton>
             </div>
           </motion.div>
         </div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, Copy, Download, FileCode2, Image as ImageIcon, Share2, X } from 'lucide-react';
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem } from '@/components/liquid-glass';
 import { SkinTheme } from '../types/calculator';
 import {
   AcademicExportPayload,
@@ -146,48 +147,61 @@ export const ExportCardModal: React.FC<ExportCardModalProps> = ({
                   Formatted card image, LaTeX & academic snippet
                 </p>
               </div>
-              <button
-                type="button"
+              <GlassButton
+                size="sm"
+                material="clear"
+                tint={0.16}
+                icon={<X className="w-4 h-4" />}
                 onClick={onClose}
                 aria-label="Close export dialog"
-                className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
+                className="!size-9"
                 style={{ color: skin.inkMuted }}
-              >
-                <X className="w-4 h-4" />
-              </button>
+              />
             </div>
 
             {/* Segmented Switcher */}
             <div className="px-5 pt-3">
-              <div
-                className="grid grid-cols-2 p-1 rounded-xl border"
-                style={{ borderColor: skin.divider, backgroundColor: skin.canvasBg }}
+              <GlassButtonGroup
+                size="md"
+                material="clear"
+                tint={skin.isDark ? 0.42 : 0.68}
+                optics={{
+                  tintColor: skin.isDark ? '#181922' : '#ffffff',
+                  borderColor: skin.isDark ? '#ffffff' : '#0f172a',
+                  borderAlpha: skin.isDark ? 0.14 : 0.08,
+                  mirror: 0,
+                  cursorLight: false,
+                }}
+                aria-label="Export format"
+                className="w-full"
               >
-                <button
-                  type="button"
-                  onClick={() => setTab('image')}
-                  className="py-2 rounded-lg font-condensed text-[12px] font-bold tracking-wider uppercase flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                  style={{
-                    backgroundColor: tab === 'image' ? skin.accent : 'transparent',
-                    color: tab === 'image' ? skin.accentText : skin.inkMuted,
+                <GlassButtonGroupItem
+                  active={tab === 'image'}
+                  activeStyle={{
+                    backgroundColor: skin.accent,
+                    color: skin.accentText,
                   }}
+                  onClick={() => setTab('image')}
+                  className="flex-1 gap-1.5 font-condensed text-[12px] font-bold tracking-wider uppercase"
+                  style={tab !== 'image' ? { color: skin.inkMuted } : undefined}
                 >
                   <ImageIcon className="w-3.5 h-3.5" />
-                  Card PNG
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab('snippet')}
-                  className="py-2 rounded-lg font-condensed text-[12px] font-bold tracking-wider uppercase flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                  style={{
-                    backgroundColor: tab === 'snippet' ? skin.accent : 'transparent',
-                    color: tab === 'snippet' ? skin.accentText : skin.inkMuted,
+                  <span>Card PNG</span>
+                </GlassButtonGroupItem>
+                <GlassButtonGroupItem
+                  active={tab === 'snippet'}
+                  activeStyle={{
+                    backgroundColor: skin.accent,
+                    color: skin.accentText,
                   }}
+                  onClick={() => setTab('snippet')}
+                  className="flex-1 gap-1.5 font-condensed text-[12px] font-bold tracking-wider uppercase"
+                  style={tab !== 'snippet' ? { color: skin.inkMuted } : undefined}
                 >
                   <FileCode2 className="w-3.5 h-3.5" />
-                  LaTeX & Snippet
-                </button>
-              </div>
+                  <span>LaTeX & Snippet</span>
+                </GlassButtonGroupItem>
+              </GlassButtonGroup>
             </div>
 
             {/* Body */}
@@ -209,38 +223,41 @@ export const ExportCardModal: React.FC<ExportCardModalProps> = ({
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
+                    <GlassButton
+                      size="md"
+                      material="tinted"
+                      icon={<Download className="w-4 h-4" />}
                       onClick={handleDownloadPng}
-                      className="h-11 rounded-xl font-condensed text-[13px] font-bold tracking-wider uppercase flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-transform"
+                      className="!h-11 rounded-xl font-condensed text-[13px] font-bold tracking-wider uppercase"
                       style={{
                         backgroundColor: skin.accent,
                         color: skin.accentText,
                       }}
                       data-testid="export-download-png"
                     >
-                      <Download className="w-4 h-4" />
                       Download PNG
-                    </button>
+                    </GlassButton>
 
-                    <button
-                      type="button"
+                    <GlassButton
+                      size="md"
+                      material="clear"
+                      tint={0.22}
+                      icon={
+                        copiedKind === 'image' ? (
+                          <Check className="w-4 h-4" style={{ color: skin.accent }} />
+                        ) : (
+                          <Copy className="w-4 h-4" />
+                        )
+                      }
                       onClick={() => void handleCopyImage()}
-                      className="h-11 rounded-xl font-condensed text-[13px] font-bold tracking-wider uppercase flex items-center justify-center gap-1.5 border cursor-pointer active:scale-95 transition-transform"
+                      className="!h-11 rounded-xl font-condensed text-[13px] font-bold tracking-wider uppercase"
                       style={{
-                        borderColor: skin.divider,
-                        backgroundColor: skin.canvasBg,
                         color: skin.ink,
                       }}
                       data-testid="export-copy-image"
                     >
-                      {copiedKind === 'image' ? (
-                        <Check className="w-4 h-4" style={{ color: skin.accent }} />
-                      ) : (
-                        <Copy className="w-4 h-4" />
-                      )}
                       Copy Image
-                    </button>
+                    </GlassButton>
                   </div>
                 </>
               ) : (
@@ -253,16 +270,24 @@ export const ExportCardModal: React.FC<ExportCardModalProps> = ({
                       >
                         LaTeX Equation
                       </span>
-                      <button
-                        type="button"
+                      <GlassButton
+                        size="xs"
+                        material="clear"
+                        tint={0.14}
+                        icon={
+                          copiedKind === 'latex' ? (
+                            <Check className="w-3 h-3" />
+                          ) : (
+                            <Copy className="w-3 h-3" />
+                          )
+                        }
                         onClick={() => void handleCopyText(snippets.latex, 'latex', 'LATEX')}
-                        className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer"
+                        className="!h-7 !px-2.5 text-[11px] font-bold uppercase tracking-wider"
                         style={{ color: skin.accent }}
                         data-testid="export-copy-latex"
                       >
-                        {copiedKind === 'latex' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                         Copy LaTeX
-                      </button>
+                      </GlassButton>
                     </div>
                     <pre
                       className="p-3 rounded-xl border text-[12px] font-mono-tabular overflow-x-auto whitespace-pre-wrap break-all"
@@ -283,16 +308,24 @@ export const ExportCardModal: React.FC<ExportCardModalProps> = ({
                       >
                         Academic Markdown Snippet
                       </span>
-                      <button
-                        type="button"
+                      <GlassButton
+                        size="xs"
+                        material="clear"
+                        tint={0.14}
+                        icon={
+                          copiedKind === 'markdown' ? (
+                            <Check className="w-3 h-3" />
+                          ) : (
+                            <Copy className="w-3 h-3" />
+                          )
+                        }
                         onClick={() => void handleCopyText(snippets.markdown, 'markdown', 'MARKDOWN')}
-                        className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer"
+                        className="!h-7 !px-2.5 text-[11px] font-bold uppercase tracking-wider"
                         style={{ color: skin.accent }}
                         data-testid="export-copy-markdown"
                       >
-                        {copiedKind === 'markdown' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                         Copy Markdown
-                      </button>
+                      </GlassButton>
                     </div>
                     <pre
                       className="p-3 rounded-xl border text-[11.5px] font-mono-tabular overflow-x-auto whitespace-pre-wrap break-all"
@@ -307,18 +340,19 @@ export const ExportCardModal: React.FC<ExportCardModalProps> = ({
                 </div>
               )}
 
-              <button
-                type="button"
+              <GlassButton
+                size="md"
+                material="clear"
+                tint={0.2}
+                icon={<Share2 className="w-4 h-4" />}
                 onClick={() => void handleShare()}
-                className="w-full h-11 rounded-xl font-condensed text-[13px] font-bold tracking-wider uppercase flex items-center justify-center gap-1.5 border cursor-pointer active:scale-95 transition-transform"
+                className="w-full !h-11 rounded-xl font-condensed text-[13px] font-bold tracking-wider uppercase"
                 style={{
-                  borderColor: skin.divider,
                   color: skin.ink,
                 }}
               >
-                <Share2 className="w-4 h-4" />
                 Share Snippet / Card
-              </button>
+              </GlassButton>
             </div>
           </motion.div>
         </motion.div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Check, Copy, Download, ExternalLink, Grid2x2, Maximize2, Star, X } from 'lucide-react';
+import { GlassButton } from '@/components/liquid-glass';
 import { AppIconId, SkinTheme } from '../types/calculator';
 import { evaluateExpressionString } from '../logic/calculator';
 import { getQuickTileLaunchUrl } from '../utils/appShortcuts';
@@ -44,15 +45,16 @@ export const WidgetsModal: React.FC<WidgetsModalProps> = ({ open, onClose, skin 
               <h3 className="font-condensed text-[20px] font-bold tracking-wide uppercase">
                 HOME SCREEN WIDGETS
               </h3>
-              <button
-                type="button"
+              <GlassButton
+                size="sm"
+                material="clear"
+                tint={0.24}
+                icon={<X className="w-4 h-4" />}
                 onClick={onClose}
                 aria-label="Close widgets modal"
-                className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
-                style={{ backgroundColor: skin.cardBg }}
-              >
-                <X className="w-4 h-4" />
-              </button>
+                className="!size-8"
+                style={{ backgroundColor: skin.cardBg, color: skin.ink }}
+              />
             </div>
             <p className="text-[12px] mb-4" style={{ color: skin.inkMuted }}>
               Interactive preview of the 2×2 compact widget:
@@ -154,15 +156,16 @@ export const QuickTileModal: React.FC<QuickTileModalProps> = ({
                   QUICK SETTINGS TILE
                 </h3>
               </div>
-              <button
-                type="button"
+              <GlassButton
+                size="sm"
+                material="clear"
+                tint={0.24}
+                icon={<X className="w-4 h-4" />}
                 onClick={onClose}
                 aria-label="Close quick tile setup"
-                className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
-                style={{ backgroundColor: skin.cardBg }}
-              >
-                <X className="w-4 h-4" />
-              </button>
+                className="!size-8"
+                style={{ backgroundColor: skin.cardBg, color: skin.ink }}
+              />
             </div>
 
             <p className="text-[12px] leading-relaxed mb-4" style={{ color: skin.inkMuted }}>
@@ -200,51 +203,56 @@ export const QuickTileModal: React.FC<QuickTileModalProps> = ({
 
             <div className="flex flex-col gap-2.5">
               {/* Immediate Test / Launch Quick Tile */}
-              <button
-                type="button"
+              <GlassButton
+                size="lg"
+                material="tinted"
+                icon={<ExternalLink className="w-4 h-4" />}
                 onClick={() => {
                   onClose();
                   onOpenQuickTileOverlay();
                 }}
-                className="w-full py-3 rounded-xl font-condensed text-[14px] font-bold tracking-wider uppercase flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-transform"
+                className="w-full !h-11 rounded-xl font-condensed text-[14px] font-bold tracking-wider uppercase"
                 style={{ backgroundColor: skin.accent, color: skin.accentText }}
               >
-                <ExternalLink className="w-4 h-4" />
-                <span>OPEN QUICK TILE NOW</span>
-              </button>
+                OPEN QUICK TILE NOW
+              </GlassButton>
 
               {/* Install PWA / Add to Home Screen if supported */}
               {isInstallable && !isInstalled && (
-                <button
-                  type="button"
+                <GlassButton
+                  size="md"
+                  material="clear"
+                  tint={0.26}
+                  icon={<Download className="w-4 h-4" style={{ color: skin.accent }} />}
                   onClick={async () => {
                     const accepted = await onInstallApp();
                     if (accepted) {
                       onNotify('APP & QUICK SHORTCUT INSTALLED');
                     }
                   }}
-                  className="w-full py-2.5 rounded-xl font-condensed text-[13px] font-bold tracking-wider uppercase flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-transform"
+                  className="w-full !h-10 rounded-xl font-condensed text-[13px] font-bold tracking-wider uppercase"
                   style={{
                     backgroundColor: skin.cardBg,
                     color: skin.ink,
-                    border: `1.5px solid ${skin.accent}`,
+                    borderColor: skin.accent,
                   }}
                 >
-                  <Download className="w-4 h-4" style={{ color: skin.accent }} />
-                  <span>INSTALL APP & SHORTCUTS</span>
-                </button>
+                  INSTALL APP & SHORTCUTS
+                </GlassButton>
               )}
 
               {/* Copy direct ?quick=1 deep-link */}
-              <button
-                type="button"
+              <GlassButton
+                size="md"
+                material="clear"
+                tint={0.22}
+                icon={copiedUrl ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                 onClick={handleCopyQuickUrl}
-                className="w-full py-2.5 rounded-xl font-condensed text-[13px] font-bold tracking-wider uppercase flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-transform"
+                className="w-full !h-10 rounded-xl font-condensed text-[13px] font-bold tracking-wider uppercase"
                 style={{ backgroundColor: skin.cardBg, color: skin.ink }}
               >
-                {copiedUrl ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                <span>{copiedUrl ? 'COPIED QUICK LINK' : 'COPY QUICK TILE LINK (?quick=1)'}</span>
-              </button>
+                {copiedUrl ? 'COPIED QUICK LINK' : 'COPY QUICK TILE LINK (?quick=1)'}
+              </GlassButton>
             </div>
 
             <p className="text-[11px] mt-3 leading-snug" style={{ color: skin.inkMuted }}>
@@ -353,15 +361,17 @@ export const QuickTileOverlay: React.FC<QuickTileOverlayProps> = ({
               >
                 QUICK TILE MODE
               </span>
-              <button
-                type="button"
+              <GlassButton
+                size="xs"
+                material="clear"
+                tint={0.24}
+                icon={<Maximize2 className="w-3 h-3" />}
                 onClick={onExpandFull}
-                className="flex items-center gap-1 text-[11px] font-condensed font-bold tracking-wider uppercase px-2.5 py-1 rounded-full cursor-pointer active:scale-95"
+                className="!h-7 !px-2.5 text-[11px] font-condensed font-bold tracking-wider uppercase"
                 style={{ backgroundColor: skin.cardBg, color: skin.ink }}
               >
-                <Maximize2 className="w-3 h-3" />
-                <span>FULL APP</span>
-              </button>
+                FULL APP
+              </GlassButton>
             </div>
 
             <div
@@ -372,14 +382,16 @@ export const QuickTileOverlay: React.FC<QuickTileOverlayProps> = ({
                 {expr || ' '}
               </div>
               <div className="flex items-center justify-between gap-2 mt-0.5">
-                <button
-                  type="button"
+                <GlassButton
+                  size="xs"
+                  material="clear"
+                  tint={0.12}
+                  icon={<Copy className="w-3.5 h-3.5" />}
                   onClick={() => onCopy(value)}
                   aria-label="Copy quick tile result"
-                  className="p-1.5 rounded-lg opacity-65 hover:opacity-100 cursor-pointer"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                </button>
+                  className="!size-7 rounded-lg !bg-transparent !border-transparent !shadow-none opacity-65 hover:opacity-100"
+                  style={{ color: skin.ink }}
+                />
                 <div
                   className="font-condensed text-[38px] font-bold leading-none tabular-nums truncate"
                   data-testid="quick-tile-value"
@@ -484,25 +496,28 @@ export const RateModal: React.FC<RateModalProps> = ({
               ))}
             </div>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
+              <GlassButton
+                size="md"
+                material="tinted"
                 onClick={() => {
                   onSubmitRating(stars);
                   onClose();
                 }}
-                className="flex-1 py-2.5 rounded-xl font-condensed text-[15px] font-bold uppercase cursor-pointer"
+                className="flex-1 !h-10 rounded-xl font-condensed text-[15px] font-bold uppercase"
                 style={{ backgroundColor: skin.accent, color: skin.accentText }}
               >
                 SUBMIT
-              </button>
-              <button
-                type="button"
+              </GlassButton>
+              <GlassButton
+                size="md"
+                material="clear"
+                tint={0.22}
                 onClick={onClose}
-                className="px-4 py-2.5 rounded-xl font-condensed text-[14px] font-bold uppercase cursor-pointer"
+                className="!h-10 !px-4 rounded-xl font-condensed text-[14px] font-bold uppercase"
                 style={{ backgroundColor: skin.cardBg, color: skin.ink }}
               >
                 LATER
-              </button>
+              </GlassButton>
             </div>
           </motion.div>
         </div>

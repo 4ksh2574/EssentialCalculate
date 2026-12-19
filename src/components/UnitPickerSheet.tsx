@@ -1,7 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { Field } from '@ui-sdk/react/field';
+import { motion, AnimatePresence, useDragControls } from 'motion/react';
 import { Check, Search } from 'lucide-react';
+import { GlassInput } from '@/components/liquid-glass';
 import { ConverterCategory, SkinTheme, UnitDef } from '../types/calculator';
+import { SPRING_SHEET, shouldDismissSheetDrag } from '../logic/motionPhysics';
 
 interface UnitPickerSheetProps {
   open: boolean;
@@ -23,6 +26,7 @@ export const UnitPickerSheet: React.FC<UnitPickerSheetProps> = ({
   skin,
 }) => {
   const [query, setQuery] = useState('');
+  const dragControls = useDragControls();
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -51,8 +55,22 @@ export const UnitPickerSheet: React.FC<UnitPickerSheetProps> = ({
           <motion.div
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', damping: 38, stiffness: 460, mass: 0.85 }}
+            exit={{
+              y: '100%',
+              transition: { duration: 0.22, ease: [0.32, 0.72, 0, 1] },
+            }}
+            transition={SPRING_SHEET}
+            drag="y"
+            dragListener={false}
+            dragControls={dragControls}
+            dragConstraints={{ top: 0, bottom: 320 }}
+            dragSnapToOrigin
+            dragElastic={{ top: 0.04, bottom: 0.2 }}
+            onDragEnd={(_, info) => {
+              if (shouldDismissSheetDrag(info.offset.y, info.velocity.y)) {
+                onClose();
+              }
+            }}
             role="dialog"
             aria-label={`Select ${category.toLowerCase()} unit`}
             className={`relative z-10 w-full rounded-t-[26px] shadow-2xl flex flex-col max-h-[78%] min-h-[340px] will-change-transform ${
@@ -60,43 +78,50 @@ export const UnitPickerSheet: React.FC<UnitPickerSheetProps> = ({
             }`}
             style={{ backgroundColor: skin.sheetBg, color: skin.ink }}
           >
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close unit picker"
-              className="w-full pt-3 pb-1 flex justify-center cursor-pointer shrink-0"
+            <div
+              onPointerDown={(e) => dragControls.start(e)}
+              className="touch-none shrink-0"
             >
-              <span
-                className="w-10 h-1 rounded-full opacity-25"
-                style={{ backgroundColor: skin.ink }}
-              />
-            </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close unit picker"
+                className="w-full pt-3 pb-1 flex justify-center cursor-pointer shrink-0"
+              >
+                <span
+                  className="w-10 h-1 rounded-full opacity-25"
+                  style={{ backgroundColor: skin.ink }}
+                />
+              </button>
 
-            <div className="px-6 pt-2 pb-3 shrink-0">
-              <h2 className="font-condensed text-[20px] font-bold tracking-wide uppercase">
-                {category}
-              </h2>
-
-              {category === 'CURRENCY' && (
-                <div
-                  className="mt-3 flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl"
-                  style={{ backgroundColor: skin.cardBg }}
-                >
-                  <Search className="w-4 h-4 shrink-0" style={{ color: skin.inkMuted }} />
-                  <input
-                    type="text"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search country, currency or code"
-                    aria-label="Search country, currency or code"
-                    className="w-full bg-transparent text-[14px] outline-none placeholder:opacity-60"
-                    style={{ color: skin.ink }}
-                  />
-                </div>
-              )}
+              <div className="px-6 pt-2 pb-1 shrink-0">
+                <h2 className="font-condensed text-[20px] font-bold tracking-wide uppercase">
+                  {category}
+                </h2>
+              </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-5 pb-6 no-scrollbar">
+            {category === 'CURRENCY' && (
+              <div className="px-6 pt-2 pb-3 shrink-0">
+                <Field>
+                  <GlassInput
+                    size="md"
+                    tint={0.45}
+                    start={<Search className="w-4 h-4 shrink-0" style={{ color: skin.inkMuted }} />}
+                    value={query}
+                    onValueChange={setQuery}
+                    placeholder="Search country, currency or code"
+                    aria-label="Search country, currency or code"
+                    className="rounded-2xl"
+                    style={{ color: skin.ink }}
+                    inputClassName="text-[14px]"
+                    inputStyle={{ color: skin.ink }}
+                  />
+                </Field>
+              </div>
+            )}
+
+            <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-6 no-scrollbar">
               <div className="flex flex-col gap-1.5">
                 {filtered.map((unit) => {
                   const isSelected = unit.id === selectedId;

@@ -5,6 +5,7 @@ import {
   DetectiveState,
   getActiveDetectiveLead,
 } from '../logic/detectiveCase';
+import { GlassButton } from '@/components/liquid-glass';
 import { SkinTheme } from '../types/calculator';
 
 interface DetectiveCaseModalProps {
@@ -190,33 +191,40 @@ export const DetectiveCaseModal: React.FC<DetectiveCaseModalProps> = ({
               {/* Bottom CTA */}
               <div className="pt-3 mt-1 border-t border-[#E0D6C2] flex flex-col gap-2">
                 {isSolved && skin.id !== 'newsprint' && onApplyNewsprint ? (
-                  <button
-                    type="button"
+                  <GlassButton
+                    size="lg"
+                    material="tinted"
+                    glassDisabled={liteEffectsMode}
                     onClick={onApplyNewsprint}
-                    className="w-full h-12 rounded-xl bg-[#1C1A17] text-[#FAF7F0] font-condensed text-[15px] font-bold tracking-[0.16em] uppercase cursor-pointer active:scale-[0.98] transition-transform"
+                    className="w-full !h-12 rounded-xl bg-[#1C1A17] text-[#FAF7F0] font-condensed text-[15px] font-bold tracking-[0.16em] uppercase"
                   >
                     EQUIP NEWSPRINT
-                  </button>
+                  </GlassButton>
                 ) : (
-                  <button
-                    type="button"
+                  <GlassButton
+                    size="lg"
+                    material="tinted"
+                    glassDisabled={liteEffectsMode}
                     onClick={onClose}
-                    className="w-full h-12 rounded-xl bg-[#1C1A17] text-[#FAF7F0] font-condensed text-[15px] font-bold tracking-[0.16em] uppercase cursor-pointer active:scale-[0.98] transition-transform"
+                    className="w-full !h-12 rounded-xl bg-[#1C1A17] text-[#FAF7F0] font-condensed text-[15px] font-bold tracking-[0.16em] uppercase"
                     data-testid="case-file-cta-btn"
                   >
                     {isSolved ? 'CLOSE CASE FILE' : 'ON THE CASE'}
-                  </button>
+                  </GlassButton>
                 )}
 
                 {isSolved && onReplayCase && (
-                  <button
-                    type="button"
+                  <GlassButton
+                    size="xs"
+                    material="clear"
+                    tint={0.14}
+                    glassDisabled={liteEffectsMode}
                     onClick={onReplayCase}
-                    className="w-full py-1 font-mono-tabular text-[10.5px] font-bold tracking-[0.12em] uppercase text-[#7A7366] hover:text-[#1C1A17] cursor-pointer transition-colors"
+                    className="w-full !h-8 font-mono-tabular text-[10.5px] font-bold tracking-[0.12em] uppercase text-[#7A7366] hover:text-[#1C1A17] !bg-transparent !border-transparent !shadow-none"
                     data-testid="replay-detective-case-btn"
                   >
                     RESET & REPLAY CASE
-                  </button>
+                  </GlassButton>
                 )}
               </div>
             </div>

@@ -666,16 +666,31 @@ export const ViceMiamiOverlay: React.FC<{
 
 /**
  * Theme-specific App Launch Intro animation overlay.
+ * Every theme has its own bespoke, compositor-only (transform / opacity / SVG pathLength)
+ * launch signature.
+ * On cold open (fromOpaque = true), starts solid opacity: 1 from frame 0 and dissolves cleanly
+ * into the calculator underneath so the app never flashes calculator -> splash -> calculator.
  */
-export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
+export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme; fromOpaque?: boolean }> = ({
+  skin,
+  fromOpaque = true,
+}) => {
+  const backdropInitial = fromOpaque ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 1.02 };
+  const backdropAnimate = fromOpaque
+    ? { opacity: [1, 1, 0], scale: [1, 1, 1.035] }
+    : { opacity: [0, 1, 1, 0], scale: [1.02, 1, 1, 1.035] };
+  const backdropTransition = fromOpaque
+    ? { duration: 0.86, times: [0, 0.62, 1], ease: [0.16, 1, 0.3, 1] as const }
+    : { duration: 0.9, times: [0, 0.14, 0.66, 1], ease: [0.16, 1, 0.3, 1] as const };
+
   if (skin.id === 'vice6') {
     return (
       <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: [0, 1, 1, 0] }}
+        initial={backdropInitial}
+        animate={backdropAnimate}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.68, times: [0, 0.2, 0.72, 1], ease: [0.16, 1, 0.3, 1] }}
-        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-40 overflow-hidden"
+        transition={backdropTransition}
+        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-[55] overflow-hidden will-change-[transform,opacity]"
         style={{
           background:
             'linear-gradient(165deg, #240B47 0%, #5B145C 52%, #16092B 100%)',
@@ -683,13 +698,27 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
         data-testid="launch-splash-vice6"
       >
         <ViceMiamiOverlay liteEffectsMode={false} />
+        {/* Expanding synthwave neon aura ring */}
         <motion.div
-          initial={{ y: 14, scale: 0.9, opacity: 0 }}
+          initial={{ scale: 0.55, opacity: 0.9 }}
+          animate={{ scale: 1.35, opacity: 0 }}
+          transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1] }}
+          className="absolute w-44 h-44 rounded-full border-2 border-[#FF46A2]"
+        />
+        <motion.div
+          initial={{ y: 14, scale: 0.88, opacity: 0.15 }}
           animate={{ y: 0, scale: 1, opacity: 1 }}
-          transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
           className="relative z-10 flex flex-col items-center gap-2.5"
         >
-          <ViceLogoArt className="w-28 h-16 drop-shadow-[0_0_24px_rgba(255,70,162,0.55)]" />
+          <ViceLogoArt className="w-28 h-16 drop-shadow-[0_0_24px_rgba(255,70,162,0.6)]" />
+          <motion.div
+            initial={{ scaleX: 0, opacity: 0.3 }}
+            animate={{ scaleX: 1, opacity: 1 }}
+            transition={{ duration: 0.32, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
+            className="h-[2px] w-28 rounded-full"
+            style={{ background: 'linear-gradient(90deg, #FFE17D, #FF46A2, #C026D3)' }}
+          />
           <span className="font-condensed text-[14px] font-bold tracking-[0.28em] uppercase text-[#FFF5FB]">
             VICE CITY • VI
           </span>
@@ -701,30 +730,37 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
   if (skin.id === 'reckoning') {
     return (
       <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: [0, 1, 1, 0] }}
+        initial={backdropInitial}
+        animate={backdropAnimate}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.68, times: [0, 0.2, 0.72, 1], ease: [0.16, 1, 0.3, 1] }}
-        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-40 overflow-hidden"
+        transition={backdropTransition}
+        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-[55] overflow-hidden will-change-[transform,opacity]"
         style={{
           background:
             'radial-gradient(circle at 50% 45%, #16442A 0%, #07160E 60%, #020804 100%)',
         }}
         data-testid="launch-splash-reckoning"
       >
+        {/* Outer rotating temporal incursion dial */}
         <motion.div
-          initial={{ rotate: -100, scale: 0.82, opacity: 0 }}
-          animate={{ rotate: 0, scale: 1.04, opacity: [0, 0.9, 0.4] }}
-          transition={{ duration: 0.58, ease: [0.16, 1, 0.3, 1] }}
-          className="absolute w-64 h-64 rounded-full border border-[#3CE87A]/35"
+          initial={{ rotate: -95, scale: 0.78, opacity: 0.2 }}
+          animate={{ rotate: 0, scale: 1.08, opacity: [0.2, 0.85, 0.35] }}
+          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+          className="absolute w-64 h-64 rounded-full border border-dashed border-[#3CE87A]/45"
         />
         <motion.div
-          initial={{ scale: 0.86, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
+          initial={{ rotate: 65, scale: 0.9, opacity: 0.25 }}
+          animate={{ rotate: 0, scale: 1, opacity: 0.65 }}
           transition={{ duration: 0.44, ease: [0.16, 1, 0.3, 1] }}
-          className="flex flex-col items-center gap-3"
+          className="absolute w-48 h-48 rounded-full border border-[#3CE87A]/35"
+        />
+        <motion.div
+          initial={{ scale: 0.86, opacity: 0.25 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+          className="relative z-10 flex flex-col items-center gap-3"
         >
-          <ReckoningMaskArt className="w-24 h-28 drop-shadow-[0_0_24px_rgba(60,232,122,0.45)]" />
+          <ReckoningMaskArt className="w-24 h-28 drop-shadow-[0_0_24px_rgba(60,232,122,0.5)]" />
           <span className="font-condensed text-[15px] font-bold tracking-[0.28em] uppercase text-[#3CE87A]">
             RECKONING
           </span>
@@ -736,24 +772,37 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
   if (skin.id === 'mirage') {
     return (
       <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: [0, 1, 1, 0] }}
+        initial={backdropInitial}
+        animate={backdropAnimate}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.68, times: [0, 0.2, 0.72, 1], ease: [0.16, 1, 0.3, 1] }}
-        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-40 overflow-hidden"
+        transition={backdropTransition}
+        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-[55] overflow-hidden will-change-[transform,opacity]"
         style={{
           background:
             'radial-gradient(circle at 50% 38%, #8F3B18 0%, #3D1508 58%, #1E0802 100%)',
         }}
         data-testid="launch-splash-mirage"
       >
+        {/* Arrakis twin-sun solar eclipse corona */}
         <motion.div
-          initial={{ y: 20, opacity: 0, scale: 0.9 }}
+          initial={{ scale: 0.68, opacity: 0.25 }}
+          animate={{ scale: 1.18, opacity: [0.25, 0.75, 0.25] }}
+          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+          className="absolute w-52 h-52 rounded-full border border-[#38BDF8]/35"
+        />
+        <motion.div
+          initial={{ y: 16, opacity: 0.2, scale: 0.9 }}
           animate={{ y: 0, opacity: 1, scale: 1 }}
-          transition={{ duration: 0.44, ease: [0.16, 1, 0.3, 1] }}
-          className="flex flex-col items-center gap-3"
+          transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
+          className="relative z-10 flex flex-col items-center gap-3"
         >
-          <MirageSandwormArt className="w-24 h-28 drop-shadow-[0_0_22px_rgba(255,146,46,0.45)]" />
+          <MirageSandwormArt className="w-24 h-28 drop-shadow-[0_0_22px_rgba(255,146,46,0.48)]" />
+          <motion.div
+            initial={{ scaleX: 0.2, opacity: 0.3 }}
+            animate={{ scaleX: 1, opacity: 1 }}
+            transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+            className="h-px w-24 bg-[#38BDF8]/70"
+          />
           <span className="font-condensed text-[15px] font-bold tracking-[0.28em] uppercase text-[#FFAE5C]">
             ARRAKIS • MIRAGE
           </span>
@@ -762,40 +811,351 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
     );
   }
 
-  if (skin.isBlueprint) {
+  if (skin.isBlueprint || skin.id === 'blueprint') {
     return (
       <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: [0, 1, 1, 0] }}
+        initial={backdropInitial}
+        animate={backdropAnimate}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.65, times: [0, 0.22, 0.72, 1], ease: [0.16, 1, 0.3, 1] }}
-        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 z-40 bg-blueprint-grid"
+        transition={backdropTransition}
+        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 z-[55] overflow-hidden bg-blueprint-grid will-change-[transform,opacity]"
         style={{ backgroundColor: skin.canvasBg }}
         data-testid="launch-splash-blueprint"
       >
+        {/* CAD axis construction crosshairs */}
         <motion.div
-          initial={{ scale: 0.8, rotate: -6 }}
+          initial={{ scaleX: 0.1, opacity: 0.2 }}
+          animate={{ scaleX: 1, opacity: 0.45 }}
+          transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
+          className="absolute inset-x-8 h-px bg-white/45"
+        />
+        <motion.div
+          initial={{ scaleY: 0.1, opacity: 0.2 }}
+          animate={{ scaleY: 1, opacity: 0.45 }}
+          transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
+          className="absolute inset-y-24 w-px bg-white/45"
+        />
+
+        <motion.div
+          initial={{ scale: 0.84, rotate: -8 }}
           animate={{ scale: 1, rotate: 0 }}
-          transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
-          className="relative w-24 h-24 rounded-2xl border-2 border-dashed border-white/60 flex items-center justify-center"
+          transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+          className="relative z-10 w-28 h-28 flex items-center justify-center"
         >
-          <span className="font-condensed text-[44px] font-bold text-white leading-none">7</span>
-          <span className="w-2.5 h-2.5 rounded-full bg-[#FFC72C] ml-1 -mt-5" />
+          <svg viewBox="0 0 100 100" className="w-full h-full overflow-visible" fill="none">
+            <motion.polygon
+              points="30,6 70,6 94,30 94,70 70,94 30,94 6,70 6,30"
+              stroke="#FFFFFF"
+              strokeWidth="2.2"
+              strokeDasharray="6 4"
+              initial={{ pathLength: 0.15, opacity: 0.4 }}
+              animate={{ pathLength: 1, opacity: 0.92 }}
+              transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+            />
+            <circle cx="50" cy="50" r="30" stroke="#FFC72C" strokeOpacity="0.45" strokeWidth="1" />
+          </svg>
+          <div className="absolute inset-0 flex items-center justify-center">
+            <span className="font-condensed text-[44px] font-bold text-white leading-none">7</span>
+            <motion.span
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ duration: 0.24, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
+              className="w-2.5 h-2.5 rounded-full bg-[#FFC72C] ml-1 -mt-5"
+            />
+          </div>
         </motion.div>
-        <span className="font-condensed text-[14px] font-bold tracking-[0.28em] uppercase text-white">
-          BLUEPRINT • ESSENTIAL
+        <span className="relative z-10 font-condensed text-[14px] font-bold tracking-[0.28em] uppercase text-white">
+          BLUEPRINT • SPEC 04
         </span>
       </motion.div>
     );
   }
 
+  if (skin.id === 'marigold') {
+    return (
+      <motion.div
+        initial={backdropInitial}
+        animate={backdropAnimate}
+        exit={{ opacity: 0 }}
+        transition={backdropTransition}
+        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 z-[55] overflow-hidden will-change-[transform,opacity]"
+        style={{
+          background: `radial-gradient(circle at 50% 45%, #FFCA4B 0%, ${skin.canvasBg} 72%)`,
+        }}
+        data-testid="launch-splash-marigold"
+      >
+        <motion.div
+          initial={{ rotate: -40, scale: 0.72, opacity: 0.35 }}
+          animate={{ rotate: 0, scale: 1, opacity: 1 }}
+          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+          className="relative flex items-center justify-center w-28 h-28"
+        >
+          <svg viewBox="0 0 100 100" className="w-full h-full" fill="none">
+            {[0, 45, 90, 135].map((deg) => (
+              <rect
+                key={deg}
+                x="35"
+                y="12"
+                width="30"
+                height="76"
+                rx="15"
+                fill="#1A160E"
+                fillOpacity="0.12"
+                stroke="#1A160E"
+                strokeOpacity="0.28"
+                strokeWidth="1.2"
+                transform={`rotate(${deg} 50 50)`}
+              />
+            ))}
+            <circle cx="50" cy="50" r="22" fill="#D93426" />
+          </svg>
+          <span className="absolute font-condensed text-[28px] font-bold text-white leading-none">
+            =
+          </span>
+        </motion.div>
+        <span
+          className="font-condensed text-[14px] font-bold tracking-[0.26em] uppercase"
+          style={{ color: skin.ink }}
+        >
+          MARIGOLD • ESSENTIAL
+        </span>
+      </motion.div>
+    );
+  }
+
+  if (skin.id === 'newsprint') {
+    return (
+      <motion.div
+        initial={backdropInitial}
+        animate={backdropAnimate}
+        exit={{ opacity: 0 }}
+        transition={backdropTransition}
+        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 z-[55] overflow-hidden will-change-[transform,opacity]"
+        style={{
+          background: `radial-gradient(circle at 50% 45%, #FAF7F0 0%, ${skin.canvasBg} 76%)`,
+        }}
+        data-testid="launch-splash-newsprint"
+      >
+        <motion.div
+          initial={{ scaleX: 0.25, opacity: 0.35 }}
+          animate={{ scaleX: 1, opacity: 1 }}
+          transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+          className="w-56 border-t-2 border-b py-3 flex flex-col items-center gap-1"
+          style={{ borderColor: skin.ink }}
+        >
+          <span
+            className="text-[9px] font-bold tracking-[0.3em] uppercase"
+            style={{ color: skin.inkMuted }}
+          >
+            NO. 07 • PRINT EDITION
+          </span>
+          <motion.div
+            initial={{ scale: 1.32, rotate: -10, opacity: 0.2 }}
+            animate={{ scale: 1, rotate: -3, opacity: 1 }}
+            transition={{ duration: 0.3, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-1 px-4 py-1.5 border-2 rounded-sm font-condensed text-[22px] font-bold tracking-[0.18em] uppercase"
+            style={{ borderColor: skin.accent, color: skin.accent }}
+          >
+            ESSENTIAL CALC
+          </motion.div>
+        </motion.div>
+      </motion.div>
+    );
+  }
+
+  if (skin.id === 'charcoal') {
+    return (
+      <motion.div
+        initial={backdropInitial}
+        animate={backdropAnimate}
+        exit={{ opacity: 0 }}
+        transition={backdropTransition}
+        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3.5 z-[55] overflow-hidden will-change-[transform,opacity]"
+        style={{
+          background: 'radial-gradient(circle at 50% 45%, #232323 0%, #111111 76%)',
+        }}
+        data-testid="launch-splash-charcoal"
+      >
+        <motion.div
+          initial={{ scale: 0.88, opacity: 0.3 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
+          className="relative w-24 h-24 rounded-full border flex items-center justify-center shadow-2xl"
+          style={{
+            backgroundColor: '#1B1B1B',
+            borderColor: 'rgba(255,255,255,0.12)',
+          }}
+        >
+          {/* Rotary vernier needle sweeping to amber notch */}
+          <motion.div
+            initial={{ rotate: -85 }}
+            animate={{ rotate: 0 }}
+            transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+            className="absolute inset-0 flex items-start justify-center pt-2.5"
+          >
+            <span className="w-1 h-5 rounded-full bg-[#F5931E]" />
+          </motion.div>
+          <span className="w-3 h-3 rounded-full bg-[#F5931E] shadow-[0_0_12px_rgba(245,147,30,0.85)]" />
+        </motion.div>
+        <span className="font-condensed text-[13px] font-bold tracking-[0.3em] uppercase text-[#F2F1ED]">
+          CHARCOAL • STUDIO
+        </span>
+      </motion.div>
+    );
+  }
+
+  if (skin.id === 'matcha') {
+    return (
+      <motion.div
+        initial={backdropInitial}
+        animate={backdropAnimate}
+        exit={{ opacity: 0 }}
+        transition={backdropTransition}
+        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 z-[55] overflow-hidden will-change-[transform,opacity]"
+        style={{
+          background: `radial-gradient(circle at 50% 45%, #EBF2E4 0%, ${skin.canvasBg} 76%)`,
+        }}
+        data-testid="launch-splash-matcha"
+      >
+        {/* Expanding zen water ripple rings */}
+        <motion.div
+          initial={{ scale: 0.5, opacity: 0.7 }}
+          animate={{ scale: 1.35, opacity: 0 }}
+          transition={{ duration: 0.56, ease: [0.16, 1, 0.3, 1] }}
+          className="absolute w-36 h-36 rounded-full border border-[#4F772D]/45"
+        />
+        <motion.div
+          initial={{ scale: 0.78, rotate: -14 }}
+          animate={{ scale: 1, rotate: 0 }}
+          transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+          className="relative z-10 w-22 h-22 rounded-full flex items-center justify-center border"
+          style={{
+            backgroundColor: '#C8D6BC',
+            borderColor: 'rgba(79, 119, 45, 0.35)',
+          }}
+        >
+          <svg viewBox="0 0 64 64" className="w-12 h-12" fill="none">
+            <path
+              d="M18 44C18 27 31 16 48 16C48 33 37 46 20 46"
+              stroke="#4F772D"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M20 44L42 22"
+              stroke="#1E2F1A"
+              strokeOpacity="0.45"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+        </motion.div>
+        <span
+          className="relative z-10 font-condensed text-[14px] font-bold tracking-[0.26em] uppercase"
+          style={{ color: skin.ink }}
+        >
+          MATCHA • CEREMONIAL
+        </span>
+      </motion.div>
+    );
+  }
+
+  if (skin.id === 'frost') {
+    return (
+      <motion.div
+        initial={backdropInitial}
+        animate={backdropAnimate}
+        exit={{ opacity: 0 }}
+        transition={backdropTransition}
+        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 z-[55] overflow-hidden will-change-[transform,opacity]"
+        style={{
+          background: 'radial-gradient(circle at 50% 45%, #F6FBFF 0%, #DCEAF5 74%)',
+        }}
+        data-testid="launch-splash-frost"
+      >
+        <motion.div
+          initial={{ rotate: -25, scale: 0.78, opacity: 0.3 }}
+          animate={{ rotate: 0, scale: 1, opacity: 1 }}
+          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+          className="w-24 h-24 flex items-center justify-center"
+        >
+          <svg viewBox="0 0 100 100" className="w-full h-full" fill="none">
+            {[0, 60, 120].map((deg) => (
+              <motion.line
+                key={deg}
+                x1="50"
+                y1="14"
+                x2="50"
+                y2="86"
+                stroke="#2563EB"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                transform={`rotate(${deg} 50 50)`}
+                initial={{ pathLength: 0.2 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+              />
+            ))}
+            <polygon
+              points="50,28 69,39 69,61 50,72 31,61 31,39"
+              stroke="#0F2740"
+              strokeOpacity="0.35"
+              strokeWidth="2"
+              fill="#FFFFFF"
+              fillOpacity="0.45"
+            />
+          </svg>
+        </motion.div>
+        <span
+          className="font-condensed text-[14px] font-bold tracking-[0.28em] uppercase"
+          style={{ color: skin.ink }}
+        >
+          FROST • PRISM
+        </span>
+      </motion.div>
+    );
+  }
+
+  if (skin.id === 'velvet') {
+    return (
+      <motion.div
+        initial={backdropInitial}
+        animate={backdropAnimate}
+        exit={{ opacity: 0 }}
+        transition={backdropTransition}
+        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 z-[55] overflow-hidden will-change-[transform,opacity]"
+        style={{
+          background: 'radial-gradient(circle at 50% 45%, #4A1E37 0%, #240D1A 74%)',
+        }}
+        data-testid="launch-splash-velvet"
+      >
+        <motion.div
+          initial={{ scale: 0.72, rotate: 28, opacity: 0.35 }}
+          animate={{ scale: 1, rotate: 0, opacity: 1 }}
+          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+          className="w-20 h-20 rounded-2xl flex items-center justify-center shadow-2xl border border-[#F43F5E]/45"
+          style={{ background: 'linear-gradient(135deg, #F43F5E 0%, #9F1239 100%)' }}
+        >
+          <span className="font-condensed text-[32px] font-bold text-white leading-none">
+            =
+          </span>
+        </motion.div>
+        <span className="font-condensed text-[14px] font-bold tracking-[0.28em] uppercase text-[#FCE8F2]">
+          VELVET • NOIR
+        </span>
+      </motion.div>
+    );
+  }
+
+  // Default / Dynamic System Material 3 (`dynaprint` & any custom dynamic seed)
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.92 }}
-      animate={{ opacity: [0, 1, 1, 0], scale: [0.92, 1.01, 1, 1.05] }}
-      exit={{ opacity: 0, scale: 1.05 }}
-      transition={{ duration: 0.65, times: [0, 0.22, 0.72, 1], ease: [0.16, 1, 0.3, 1] }}
-      className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 z-40"
+      initial={backdropInitial}
+      animate={backdropAnimate}
+      exit={{ opacity: 0 }}
+      transition={backdropTransition}
+      className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 z-[55] overflow-hidden will-change-[transform,opacity]"
       style={{
         background: skin.isDark
           ? `radial-gradient(circle at 50% 45%, ${skin.cardBg} 0%, ${skin.canvasBg} 75%)`
@@ -803,78 +1163,47 @@ export const ThemeLaunchSplash: React.FC<{ skin: SkinTheme }> = ({ skin }) => {
       }}
       data-testid={`launch-splash-${skin.id}`}
     >
+      {/* Dynamic Material 3 tonal bloom ring */}
       <motion.div
-        initial={{ rotate: -10, scale: 0.8 }}
+        initial={{ scale: 0.62, opacity: 0.65 }}
+        animate={{ scale: 1.32, opacity: 0 }}
+        transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1] }}
+        className="absolute w-32 h-32 rounded-full border-2"
+        style={{ borderColor: skin.accent }}
+      />
+      <motion.div
+        initial={{ rotate: -18, scale: 0.82 }}
         animate={{ rotate: 0, scale: 1 }}
-        transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
-        className="grid grid-cols-2 gap-1.5 p-2.5 rounded-2xl shadow-xl"
+        transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
+        className="relative z-10 w-24 h-24 rounded-[28px] flex items-center justify-center shadow-xl border"
         style={{
-          backgroundColor: skin.isDark ? skin.cardAltBg : '#181818',
-          border: `1.5px solid ${skin.accentSoft}`,
+          backgroundColor: skin.cardBg,
+          borderColor: skin.accentSoft,
         }}
       >
-        <span
-          className="w-5 h-5 rounded-md flex items-center justify-center text-[14px] font-black leading-none"
-          style={{
-            backgroundColor:
-              skin.id === 'dynaprint'
-                ? skin.cardAltBg
-                : skin.id === 'frost'
-                  ? '#60A5FA'
-                  : skin.id === 'matcha'
-                    ? '#84A96C'
-                    : '#FFB300',
-            color: skin.id === 'dynaprint' ? skin.ink : '#181818',
-          }}
-        >
-          +
-        </span>
-        <span
-          className="w-5 h-5 rounded-md flex items-center justify-center text-[14px] font-black leading-none"
-          style={{
-            backgroundColor:
-              skin.id === 'dynaprint'
-                ? skin.cardAltBg
-                : skin.id === 'frost'
-                  ? '#60A5FA'
-                  : skin.id === 'matcha'
-                    ? '#84A96C'
-                    : '#FFB300',
-            color: skin.id === 'dynaprint' ? skin.ink : '#181818',
-          }}
-        >
-          −
-        </span>
-        <span
-          className="w-5 h-5 rounded-md flex items-center justify-center text-[14px] font-black leading-none"
-          style={{
-            backgroundColor:
-              skin.id === 'dynaprint'
-                ? skin.cardAltBg
-                : skin.id === 'frost'
-                  ? '#60A5FA'
-                  : skin.id === 'matcha'
-                    ? '#84A96C'
-                    : '#FFB300',
-            color: skin.id === 'dynaprint' ? skin.ink : '#181818',
-          }}
-        >
-          ×
-        </span>
-        <span
-          className="w-5 h-5 rounded-md flex items-center justify-center text-[14px] font-black leading-none"
-          style={{ backgroundColor: skin.accent, color: skin.accentText }}
-        >
-          ÷
-        </span>
+        <div className="grid grid-cols-2 gap-1.5">
+          {['+', '−', '×'].map((sym) => (
+            <span
+              key={sym}
+              className="w-6 h-6 rounded-lg flex items-center justify-center text-[15px] font-bold leading-none"
+              style={{ backgroundColor: skin.cardAltBg, color: skin.ink }}
+            >
+              {sym}
+            </span>
+          ))}
+          <span
+            className="w-6 h-6 rounded-lg flex items-center justify-center text-[15px] font-bold leading-none"
+            style={{ backgroundColor: skin.accent, color: skin.accentText }}
+          >
+            ÷
+          </span>
+        </div>
       </motion.div>
       <span
-        className="font-condensed text-[14px] font-bold tracking-[0.26em] uppercase"
+        className="relative z-10 font-condensed text-[14px] font-bold tracking-[0.26em] uppercase"
         style={{ color: skin.ink }}
       >
-        {skin.id === 'newsprint' || skin.id === 'marigold'
-          ? 'ESSENTIAL CALC'
-          : `${skin.name} • ESSENTIAL`}
+        {skin.name} • ESSENTIAL
       </span>
     </motion.div>
   );

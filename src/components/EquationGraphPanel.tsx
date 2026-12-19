@@ -11,6 +11,7 @@ import {
   YAxis,
 } from 'recharts';
 import { X } from 'lucide-react';
+import { GlassButton } from '@/components/liquid-glass';
 import { SkinTheme } from '../types/calculator';
 import { GraphModel } from '../logic/graphing';
 import { formatCleanNumber } from '../logic/solver';
@@ -85,18 +86,20 @@ export const EquationGraphPanel: React.FC<EquationGraphPanelProps> = ({
               {model.solveSummary}
             </span>
           )}
-          <button
-            type="button"
+          <GlassButton
+            size="xs"
+            material="clear"
+            tint={0.14}
+            glassDisabled={liteEffectsMode}
+            icon={<X className="w-3 h-3" />}
             onClick={(e) => {
               e.stopPropagation();
               onClose();
             }}
             aria-label="Hide equation graph"
-            className="w-5 h-5 rounded-full flex items-center justify-center opacity-70 hover:opacity-100 cursor-pointer transition-opacity"
+            className="!size-6 opacity-80 hover:opacity-100"
             style={{ color: skin.inkMuted }}
-          >
-            <X className="w-3 h-3" />
-          </button>
+          />
         </div>
       </div>
 

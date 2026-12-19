@@ -9,6 +9,8 @@ import {
   getMaterialSoundProfile,
   getSkinSoundProfile,
   parseLaunchMode,
+  resolveEffectiveColorMode,
+  resolveToggleColorModePatch,
 } from './themeEffects';
 import { bumpPatchVersion, parseSemVer, toAndroidVersionCode } from './version';
 import { AppIconId } from '../types/calculator';
@@ -147,4 +149,69 @@ test('computeDisplayTiltEffect produces gentle clamped 3D angles and anchored sh
   assert.equal(lite.rotateYDeg, 0);
   assert.equal(lite.transform, 'none');
   assert.equal(lite.shadowDx, 3.6);
+});
+
+test('resolveEffectiveColorMode honors manual override over OS system preference', () => {
+  assert.equal(resolveEffectiveColorMode('dark', true, false), 'dark');
+  assert.equal(resolveEffectiveColorMode('light', true, true), 'light');
+  assert.equal(resolveEffectiveColorMode(null, true, true), 'dark');
+  assert.equal(resolveEffectiveColorMode(undefined, true, false), 'light');
+  assert.equal(resolveEffectiveColorMode(null, false, true), 'light');
+});
+
+test('resolveToggleColorModePatch toggles dynaprint directly and remembers fixed light/dark skins', () => {
+  const isSkinDark = (id: keyof typeof ALL_SKINS) => ALL_SKINS[id]?.isDark ?? false;
+
+  const dynToDark = resolveToggleColorModePatch({
+    currentSkin: 'dynaprint',
+    isCurrentlyDark: false,
+    newsprintUnlocked: false,
+    isSkinDark,
+  });
+  assert.equal(dynToDark.skin, 'dynaprint');
+  assert.equal(dynToDark.colorModeOverride, 'dark');
+
+  const marigoldToDark = resolveToggleColorModePatch({
+    currentSkin: 'marigold',
+    isCurrentlyDark: false,
+    lastDarkSkin: 'charcoal',
+    newsprintUnlocked: false,
+    isSkinDark,
+  });
+  assert.equal(marigoldToDark.skin, 'charcoal');
+  assert.equal(marigoldToDark.colorModeOverride, 'dark');
+  assert.equal(marigoldToDark.lastLightSkin, 'marigold');
+
+  const darkBackToLight = resolveToggleColorModePatch({
+    currentSkin: 'charcoal',
+    isCurrentlyDark: true,
+    lastLightSkin: 'newsprint',
+    newsprintUnlocked: false,
+    isSkinDark,
+  });
+  assert.equal(darkBackToLight.skin, 'dynaprint');
+  assert.equal(darkBackToLight.colorModeOverride, 'light');
+  assert.equal(darkBackToLight.lastDarkSkin, 'charcoal');
+});
+
+test('resolveGlassSurfaceDisabled disables chrome glass when liquidGlass is off while keeping switches, sliders, and equals active', async () => {
+  const { resolveGlassSurfaceDisabled } = await import('./themeEffects');
+
+  // Liquid glass ON, lite effects OFF -> all glass enabled
+  assert.equal(resolveGlassSurfaceDisabled({ target: 'chrome', liquidGlass: true, liteEffectsMode: false }), false);
+  assert.equal(resolveGlassSurfaceDisabled({ target: 'switch', liquidGlass: true, liteEffectsMode: false }), false);
+  assert.equal(resolveGlassSurfaceDisabled({ target: 'slider', liquidGlass: true, liteEffectsMode: false }), false);
+  assert.equal(resolveGlassSurfaceDisabled({ target: 'equals', liquidGlass: true, liteEffectsMode: false }), false);
+
+  // Liquid glass OFF, lite effects OFF -> chrome disabled, toggles/sliders/equals kept active
+  assert.equal(resolveGlassSurfaceDisabled({ target: 'chrome', liquidGlass: false, liteEffectsMode: false }), true);
+  assert.equal(resolveGlassSurfaceDisabled({ target: 'switch', liquidGlass: false, liteEffectsMode: false }), false);
+  assert.equal(resolveGlassSurfaceDisabled({ target: 'slider', liquidGlass: false, liteEffectsMode: false }), false);
+  assert.equal(resolveGlassSurfaceDisabled({ target: 'equals', liquidGlass: false, liteEffectsMode: false }), false);
+
+  // Lite effects ON -> chrome and equals disabled, toggles/sliders canvas still kept
+  assert.equal(resolveGlassSurfaceDisabled({ target: 'chrome', liquidGlass: true, liteEffectsMode: true }), true);
+  assert.equal(resolveGlassSurfaceDisabled({ target: 'equals', liquidGlass: true, liteEffectsMode: true }), true);
+  assert.equal(resolveGlassSurfaceDisabled({ target: 'switch', liquidGlass: false, liteEffectsMode: true }), false);
+  assert.equal(resolveGlassSurfaceDisabled({ target: 'slider', liquidGlass: false, liteEffectsMode: true }), false);
 });

@@ -2,6 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { APP_ICON_REGISTRY, buildAppIconSvgMarkup } from '../src/data/appIconsRegistry.js';
+import {
+  buildMainActivityJava,
+  patchAndroidColors,
+  patchAndroidManifest,
+  patchAndroidStyles,
+} from './androidConfigHelpers.mjs';
 
 const version = process.env.APP_VERSION || '1.0.7';
 const versionCode = process.env.ANDROID_VERSION_CODE || '10007';
@@ -185,75 +191,24 @@ console.log(`Generated Android adaptive/legacy launcher mipmaps for ${APP_ICON_R
 //    - Inject <activity-alias> entries for all switchable launcher icons
 const manifestPath = path.join(androidDir, 'app', 'src', 'main', 'AndroidManifest.xml');
 if (fs.existsSync(manifestPath)) {
-  let manifest = fs.readFileSync(manifestPath, 'utf8');
-  if (!manifest.includes('android.permission.WRITE_EXTERNAL_STORAGE')) {
-    manifest = manifest.replace(
-      /(<manifest[^>]*>)/,
-      `$1\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />`,
-    );
-  }
-
-  // Strip previously injected alias block if re-running idempotently
-  manifest = manifest.replace(
-    /\s*<!-- ESSENTIAL_LAUNCHER_ALIASES_START -->[\s\S]*?<!-- ESSENTIAL_LAUNCHER_ALIASES_END -->/g,
-    '',
-  );
-
-  // Detect targetActivity attribute of MainActivity
-  const activityNameMatch = manifest.match(
-    /<activity[^>]*android:name="([^"]*MainActivity)"[^>]*>/,
-  );
-  const targetActivity = activityNameMatch ? activityNameMatch[1] : '.MainActivity';
-
-  // Ensure MainActivity itself has exported="true" and no LAUNCHER intent-filter (so only active alias shows)
-  manifest = manifest.replace(
-    /(<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*>)([\s\S]*?)(<\/activity>)/,
-    (_full, openTag, inner, closeTag) => {
-      let updatedOpen = openTag;
-      if (!/android:exported=/.test(updatedOpen)) {
-        updatedOpen = updatedOpen.replace(/>$/, ' android:exported="true">');
-      }
-      const cleanedInner = inner.replace(
-        /\s*<intent-filter>[\s\S]*?android\.intent\.category\.LAUNCHER[\s\S]*?<\/intent-filter>/g,
-        '',
-      );
-      return `${updatedOpen}${cleanedInner}${closeTag}`;
-    },
-  );
-
-  const aliasXmlLines = [
-    '        <!-- ESSENTIAL_LAUNCHER_ALIASES_START -->',
-    ...APP_ICON_REGISTRY.map((entry) => {
-      const enabled = entry.id === DEFAULT_ICON_ID ? 'true' : 'false';
-      return `        <activity-alias
-            android:name="${entry.androidAlias}"
-            android:enabled="${enabled}"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_${entry.androidSlug}"
-            android:roundIcon="@mipmap/ic_launcher_${entry.androidSlug}_round"
-            android:label="@string/app_name"
-            android:targetActivity="${targetActivity}">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>`;
-    }),
-    '        <!-- ESSENTIAL_LAUNCHER_ALIASES_END -->',
-  ].join('\n');
-
-  manifest = manifest.replace(/(<\/application>)/, `${aliasXmlLines}\n    $1`);
+  const currentManifest = fs.readFileSync(manifestPath, 'utf8');
+  const { manifest, targetActivity } = patchAndroidManifest(currentManifest, {
+    appIconRegistry: APP_ICON_REGISTRY,
+    defaultIconId: DEFAULT_ICON_ID,
+  });
   fs.writeFileSync(manifestPath, manifest, 'utf8');
   console.log(
-    `Updated AndroidManifest.xml -> targetActivity=${targetActivity}, aliases=${APP_ICON_REGISTRY.length}`,
+    `Updated AndroidManifest.xml -> portrait locked, targetActivity=${targetActivity}, aliases=${APP_ICON_REGISTRY.length}`,
   );
 }
 
 // 5. Patch MainActivity.java:
-//    - sticky-immersive fullscreen
+//    - strict portrait orientation lock
+//    - one-time edge-to-edge & cutout setup in onCreate + transient bar hiding only on focus changes
+//    - dark/light canvas color on DecorView & WebView before first HTML paint
 //    - native APK DownloadListener
 //    - EssentialWallpaperBridge (Android 12+ Material You accent + dark mode sync)
-//    - EssentialLauncherBridge (runtime launcher alias switcher + getter)
+//    - EssentialLauncherBridge (runtime launcher alias switcher + getter, no-op when unchanged)
 function findFiles(dir, filename) {
   const results = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -267,265 +222,42 @@ function findFiles(dir, filename) {
   return results;
 }
 
-const javaAliasEntries = APP_ICON_REGISTRY.map(
-  (entry) => `        ICON_ALIASES.put("${entry.id}", "${entry.androidAlias}");`,
-).join('\n');
-
 const mainActivities = findFiles(path.join(androidDir, 'app', 'src', 'main', 'java'), 'MainActivity.java');
 for (const activityPath of mainActivities) {
   const current = fs.readFileSync(activityPath, 'utf8');
   const pkgMatch = current.match(/^package\s+([^;]+);/m);
-  const pkgDecl = pkgMatch ? `package ${pkgMatch[1]};` : `package ${EXPECTED_APP_ID};`;
+  const packageName = pkgMatch ? pkgMatch[1] : EXPECTED_APP_ID;
 
-  const patchedMainActivity = `${pkgDecl}
-
-import android.app.DownloadManager;
-import android.content.ComponentName;
-import android.content.Context;
-import android.content.pm.PackageManager;
-import android.content.res.Configuration;
-import android.net.Uri;
-import android.os.Build;
-import android.os.Bundle;
-import android.os.Environment;
-import android.view.WindowManager;
-import android.webkit.DownloadListener;
-import android.webkit.JavascriptInterface;
-import android.webkit.URLUtil;
-import android.webkit.WebView;
-import android.widget.Toast;
-import androidx.core.content.ContextCompat;
-import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
-import androidx.core.view.WindowInsetsControllerCompat;
-import com.getcapacitor.BridgeActivity;
-import java.util.LinkedHashMap;
-import java.util.Locale;
-import java.util.Map;
-
-public class MainActivity extends BridgeActivity {
-    private static final String DEFAULT_ICON_ID = "${DEFAULT_ICON_ID}";
-    private static final Map<String, String> ICON_ALIASES = new LinkedHashMap<>();
-    static {
-${javaAliasEntries}
-    }
-
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        enableImmersiveMode();
-        attachWebViewFeatures();
-    }
-
-    @Override
-    public void onResume() {
-        super.onResume();
-        notifyWallpaperChanged();
-    }
-
-    @Override
-    public void onConfigurationChanged(Configuration newConfig) {
-        super.onConfigurationChanged(newConfig);
-        notifyWallpaperChanged();
-    }
-
-    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) {
-            enableImmersiveMode();
-        }
-    }
-
-    private void enableImmersiveMode() {
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            WindowManager.LayoutParams lp = getWindow().getAttributes();
-            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            getWindow().setAttributes(lp);
-        }
-        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-        if (controller != null) {
-            controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            controller.hide(WindowInsetsCompat.Type.systemBars());
-        }
-    }
-
-    private void notifyWallpaperChanged() {
-        if (getBridge() == null) return;
-        WebView webView = getBridge().getWebView();
-        if (webView == null) return;
-        webView.post(new Runnable() {
-            @Override
-            public void run() {
-                webView.evaluateJavascript(
-                    "window.dispatchEvent(new CustomEvent('essential-wallpaper-changed'));",
-                    null
-                );
-            }
-        });
-    }
-
-    private boolean isSystemNightMode() {
-        int nightFlags = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-        return nightFlags == Configuration.UI_MODE_NIGHT_YES;
-    }
-
-    private String resolveComponentClassName(String aliasName) {
-        if (aliasName != null && aliasName.startsWith(".")) {
-            return getPackageName() + aliasName;
-        }
-        return aliasName;
-    }
-
-    private class EssentialWallpaperBridge {
-        @JavascriptInterface
-        public String getWallpaperPaletteJson() {
-            boolean isDark = isSystemNightMode();
-            String seedHex = "#2F6FED";
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                try {
-                    int accentColor = ContextCompat.getColor(
-                        MainActivity.this,
-                        android.R.color.system_accent1_500
-                    );
-                    seedHex = String.format(Locale.US, "#%06X", (accentColor & 0xFFFFFF));
-                } catch (Exception ignored) {
-                }
-            }
-            return "{\\"seedHex\\":\\"" + seedHex + "\\",\\"isDark\\":" + isDark + "}";
-        }
-    }
-
-    private class EssentialLauncherBridge {
-        @JavascriptInterface
-        public String getLauncherIcon() {
-            PackageManager pm = getPackageManager();
-            for (Map.Entry<String, String> entry : ICON_ALIASES.entrySet()) {
-                ComponentName cn = new ComponentName(
-                    MainActivity.this,
-                    resolveComponentClassName(entry.getValue())
-                );
-                int state = pm.getComponentEnabledSetting(cn);
-                if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
-                    return entry.getKey();
-                }
-                if (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && DEFAULT_ICON_ID.equals(entry.getKey())) {
-                    return entry.getKey();
-                }
-            }
-            return DEFAULT_ICON_ID;
-        }
-
-        @JavascriptInterface
-        public String setLauncherIcon(String iconId) {
-            if (iconId == null || !ICON_ALIASES.containsKey(iconId)) {
-                return "error";
-            }
-            PackageManager pm = getPackageManager();
-            String targetAlias = ICON_ALIASES.get(iconId);
-            ComponentName targetCn = new ComponentName(
-                MainActivity.this,
-                resolveComponentClassName(targetAlias)
-            );
-
-            // Enable selected alias BEFORE disabling others so launchers keep the home-screen shortcut
-            pm.setComponentEnabledSetting(
-                targetCn,
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                PackageManager.DONT_KILL_APP
-            );
-
-            for (Map.Entry<String, String> entry : ICON_ALIASES.entrySet()) {
-                if (entry.getKey().equals(iconId)) continue;
-                ComponentName otherCn = new ComponentName(
-                    MainActivity.this,
-                    resolveComponentClassName(entry.getValue())
-                );
-                pm.setComponentEnabledSetting(
-                    otherCn,
-                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                    PackageManager.DONT_KILL_APP
-                );
-            }
-            return "ok";
-        }
-    }
-
-    private void attachWebViewFeatures() {
-        if (getBridge() == null) return;
-        WebView webView = getBridge().getWebView();
-        if (webView == null) return;
-
-        webView.addJavascriptInterface(new EssentialWallpaperBridge(), "EssentialWallpaper");
-        webView.addJavascriptInterface(new EssentialLauncherBridge(), "EssentialLauncher");
-
-        webView.setDownloadListener(new DownloadListener() {
-            @Override
-            public void onDownloadStart(
-                String url,
-                String userAgent,
-                String contentDisposition,
-                String mimeType,
-                long contentLength
-            ) {
-                if (url == null) return;
-                Uri parsed = Uri.parse(url);
-                String scheme = parsed.getScheme() != null ? parsed.getScheme().toLowerCase(Locale.US) : "";
-                String host = parsed.getHost() != null ? parsed.getHost().toLowerCase(Locale.US) : "";
-                boolean isAllowedHost = host.equals("github.com")
-                    || host.endsWith(".github.com")
-                    || host.equals("githubusercontent.com")
-                    || host.endsWith(".githubusercontent.com");
-
-                if (!"https".equals(scheme) || !isAllowedHost) {
-                    return;
-                }
-
-                String fileName = URLUtil.guessFileName(url, contentDisposition, mimeType);
-                if (fileName == null || !fileName.toLowerCase(Locale.US).endsWith(".apk")) {
-                    fileName = "EssentialCalculate-update.apk";
-                }
-
-                DownloadManager.Request request = new DownloadManager.Request(parsed);
-                request.setMimeType("application/vnd.android.package-archive");
-                if (userAgent != null) {
-                    request.addRequestHeader("User-Agent", userAgent);
-                }
-                request.setTitle(fileName);
-                request.setDescription("Downloading EssentialCalculate update");
-                request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
-
-                DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
-                if (dm != null) {
-                    dm.enqueue(request);
-                    Toast.makeText(
-                        MainActivity.this,
-                        "Downloading " + fileName + "...",
-                        Toast.LENGTH_SHORT
-                    ).show();
-                }
-            }
-        });
-    }
-}
-`;
+  const patchedMainActivity = buildMainActivityJava({
+    packageName,
+    defaultIconId: DEFAULT_ICON_ID,
+    appIconRegistry: APP_ICON_REGISTRY,
+  });
   fs.writeFileSync(activityPath, patchedMainActivity, 'utf8');
-  console.log(`Patched MainActivity.java with EssentialWallpaper, EssentialLauncher, fullscreen & DownloadListener`);
+  console.log(`Patched MainActivity.java with portrait lock, anti-flicker window setup & bridges`);
 }
 
-// 6. Patch styles.xml so cold splash & window launch fullscreen cleanly with no status bar flash
-const stylesPath = path.join(androidDir, 'app', 'src', 'main', 'res', 'values', 'styles.xml');
+// 6. Write day/night canvas background colors & patch styles.xml for both NoActionBar and NoActionBarLaunch
+const valuesDir = path.join(resDir, 'values');
+const nightValuesDir = path.join(resDir, 'values-night');
+fs.mkdirSync(valuesDir, { recursive: true });
+fs.mkdirSync(nightValuesDir, { recursive: true });
+
+const lightColorsPath = path.join(valuesDir, 'colors.xml');
+const existingLightColors = fs.existsSync(lightColorsPath)
+  ? fs.readFileSync(lightColorsPath, 'utf8')
+  : '';
+fs.writeFileSync(lightColorsPath, patchAndroidColors(existingLightColors, '#EEF2F7'), 'utf8');
+
+const nightColorsPath = path.join(nightValuesDir, 'colors.xml');
+const existingNightColors = fs.existsSync(nightColorsPath)
+  ? fs.readFileSync(nightColorsPath, 'utf8')
+  : '';
+fs.writeFileSync(nightColorsPath, patchAndroidColors(existingNightColors, '#151515'), 'utf8');
+
+const stylesPath = path.join(valuesDir, 'styles.xml');
 if (fs.existsSync(stylesPath)) {
-  let styles = fs.readFileSync(stylesPath, 'utf8');
-  if (!styles.includes('android:windowFullscreen')) {
-    styles = styles.replace(
-      /<style name="AppTheme\.NoActionBar"[^>]*>/,
-      (m) =>
-        `${m}\n        <item name="android:windowFullscreen">true</item>\n        <item name="android:windowTranslucentNavigation">true</item>\n        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>`,
-    );
-    fs.writeFileSync(stylesPath, styles, 'utf8');
-    console.log('Patched styles.xml for fullscreen cold launch');
-  }
+  const styles = fs.readFileSync(stylesPath, 'utf8');
+  fs.writeFileSync(stylesPath, patchAndroidStyles(styles), 'utf8');
+  console.log('Patched styles.xml (NoActionBar & NoActionBarLaunch) for flicker-free cold launch');
 }

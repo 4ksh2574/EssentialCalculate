@@ -1,6 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Clock, SlidersHorizontal, X, ArrowLeftRight, LineChart, Share } from 'lucide-react';
+import {
+  Clock,
+  LineChart,
+  Share,
+  SlidersHorizontal,
+  X,
+  ArrowLeftRight,
+} from 'lucide-react';
+import {
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassLayer,
+} from '@/components/liquid-glass';
 import { getThemeWallpaper } from '../data/skins';
 import {
   SettingsState,
@@ -9,6 +22,7 @@ import {
 } from '../types/calculator';
 import { CalcState, formatNumberString, getDisplayParts } from '../logic/calculator';
 import { DetectiveBanner } from '../logic/detectiveCase';
+import { KisiMiniEasterEggResult } from '../logic/kisiMiniEasterEgg';
 import { buildGraphModel } from '../logic/graphing';
 import {
   EQUATION_VARIABLES,
@@ -16,15 +30,16 @@ import {
   extractVariablesFromTokens,
 } from '../logic/solver';
 import { computeDisplayTiltEffect } from '../logic/themeEffects';
+import { SPRING_DRAWER } from '../logic/motionPhysics';
 import { stringDecimalToFraction } from '../logic/fractions';
 import { evaluateTextExpression, restoreOriginalVariableNames } from '../logic/mathText';
 import { DotMatrixDisplay } from './DotMatrixDisplay';
 import { EquationGraphPanel } from './EquationGraphPanel';
 import { ExpressionInputBar, SciDrawerTab } from './ExpressionInputBar';
+import { KisiMiniEasterEggCard } from './KisiMiniEasterEggCard';
 import {
   MirageDunesOverlay,
   ReckoningClockOverlay,
-  ThemeLaunchSplash,
   ViceLogoArt,
   ViceMiamiOverlay,
 } from './ReckoningAndMirageScenes';
@@ -35,6 +50,7 @@ interface CalculatorViewProps {
   settings: SettingsState;
   tips: TipsState;
   showLaunchIntro: boolean;
+  launchIntroFromOpaque?: boolean;
   sciOpen: boolean;
   sciTab: SciDrawerTab;
   varsOpen: boolean;
@@ -61,7 +77,7 @@ interface CalculatorViewProps {
   onToggleSign: () => void;
   onBackspace: () => void;
   onClear: () => void;
-  onEquals: () => void;
+  onEquals: (triggerEl?: Element | null) => void;
   onScientific: (key: string) => void;
   onVariableOrConstant: (symbol: string) => void;
   onSelectExpressionToken: (tokenIndex: number) => void;
@@ -76,7 +92,7 @@ interface CalculatorViewProps {
   savedVariables: Record<string, number>;
   evalEnv: Record<string, number>;
   onTextExprChange: (next: string) => void;
-  onTextExprSubmit: () => void;
+  onTextExprSubmit: (triggerEl?: Element | null) => void;
   onTextExprClear: () => void;
   onLatexConverted: (converted: string) => void;
   onFeedback: (kind: 'digit' | 'operator' | 'toggle') => void;
@@ -84,26 +100,14 @@ interface CalculatorViewProps {
   detectiveBanner?: DetectiveBanner | null;
   detectivePill?: string | null;
   onOpenDetectiveCase?: () => void;
+  kisiMiniResult?: KisiMiniEasterEggResult | null;
+  onDismissKisiMini?: () => void;
 }
 
 interface BurstEvent {
   id: number;
-  kind: 'equals' | 'clear';
+  kind: 'clear';
 }
-
-const BURST_RAYS_EQUALS = [
-  { angle: -158, rStart: 56, length: 26, width: 1.9 },
-  { angle: -124, rStart: 62, length: 20, width: 1.7 },
-  { angle: -92, rStart: 54, length: 24, width: 1.9 },
-  { angle: -56, rStart: 64, length: 22, width: 1.7 },
-  { angle: -24, rStart: 60, length: 28, width: 1.9 },
-  { angle: 12, rStart: 62, length: 24, width: 1.8 },
-  { angle: 44, rStart: 58, length: 27, width: 1.9 },
-  { angle: 78, rStart: 54, length: 22, width: 1.7 },
-  { angle: 108, rStart: 56, length: 26, width: 1.9 },
-  { angle: 142, rStart: 62, length: 24, width: 1.8 },
-  { angle: 174, rStart: 58, length: 21, width: 1.7 },
-];
 
 const BURST_RAYS_CLEAR = [
   { angle: -168, rStart: 40, length: 44, width: 2.0 },
@@ -127,6 +131,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   settings,
   tips,
   showLaunchIntro,
+  launchIntroFromOpaque = true,
   sciOpen,
   sciTab,
   varsOpen,
@@ -176,10 +181,13 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   detectiveBanner = null,
   detectivePill = null,
   onOpenDetectiveCase,
+  kisiMiniResult = null,
+  onDismissKisiMini,
 }) => {
   const [sciSecond, setSciSecond] = useState(false);
   const [pressedSciKey, setPressedSciKey] = useState<string | null>(null);
   const [clearPulse, setClearPulse] = useState(false);
+  const [evalPulse, setEvalPulse] = useState(false);
   const [burstEvent, setBurstEvent] = useState<BurstEvent | null>(null);
   const [graphVisible, setGraphVisible] = useState(true);
   const [viceSkyMood, setViceSkyMood] = useState(0);
@@ -188,8 +196,8 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   const copyTimerRef = useRef<number | null>(null);
   const burstTimerRef = useRef<number | null>(null);
   const burstCounterRef = useRef(0);
-  const prevEvalTickRef = useRef(evaluateTick);
   const prevClearTickRef = useRef(clearTick);
+  const prevEvalTickRef = useRef(evaluateTick);
 
   const activeExprTokens = useMemo(
     () =>
@@ -293,29 +301,18 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
       !display.isMutedZero ||
       display.expressionTokens.length > 0);
 
-  const triggerBurst = (kind: 'equals' | 'clear') => {
+  const triggerBurst = (kind: 'clear') => {
     if (settings.liteEffectsMode) return;
     burstCounterRef.current += 1;
     setBurstEvent({ id: burstCounterRef.current, kind });
-    if (kind === 'clear') {
-      setClearPulse(true);
-      window.setTimeout(() => setClearPulse(false), 320);
-    }
+    setClearPulse(true);
+    window.setTimeout(() => setClearPulse(false), 320);
     if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
     burstTimerRef.current = window.setTimeout(() => {
       setBurstEvent(null);
       burstTimerRef.current = null;
     }, 390);
   };
-
-  useEffect(() => {
-    if (evaluateTick !== prevEvalTickRef.current) {
-      prevEvalTickRef.current = evaluateTick;
-      if (evaluateTick > 0) {
-        triggerBurst('equals');
-      }
-    }
-  }, [evaluateTick]);
 
   useEffect(() => {
     if (clearTick !== prevClearTickRef.current) {
@@ -326,6 +323,17 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
       }
     }
   }, [clearTick]);
+
+  useEffect(() => {
+    if (evaluateTick !== prevEvalTickRef.current) {
+      prevEvalTickRef.current = evaluateTick;
+      if (evaluateTick > 0 && !settings.liteEffectsMode) {
+        setEvalPulse(true);
+        const t = window.setTimeout(() => setEvalPulse(false), 350);
+        return () => window.clearTimeout(t);
+      }
+    }
+  }, [evaluateTick, settings.liteEffectsMode]);
 
   useEffect(() => {
     return () => {
@@ -368,8 +376,11 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
     }
   };
 
+  const hasKisiMiniCard = Boolean(kisiMiniResult?.matched);
+
   const showPasteTip =
     !detectiveBanner &&
+    !hasKisiMiniCard &&
     !previewSkinId &&
     !tips.pasteTipDismissed &&
     !hasTextMode &&
@@ -380,6 +391,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
 
   const showEditOperandTip =
     !detectiveBanner &&
+    !hasKisiMiniCard &&
     !showGraph &&
     !tips.editOperandTipDismissed &&
     calcState.justEvaluated &&
@@ -390,6 +402,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
 
   const showCopyTip =
     !detectiveBanner &&
+    !hasKisiMiniCard &&
     !showGraph &&
     !showEditOperandTip &&
     !tips.copyTipDismissed &&
@@ -427,7 +440,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
 
   return (
     <div
-      className={`relative flex flex-col h-full w-full select-none transition-colors duration-300 overflow-hidden ${
+      className={`relative flex flex-col h-full w-full select-none overflow-hidden ${
         skin.isBlueprint ? 'bg-blueprint-grid' : ''
       }`}
       style={{
@@ -471,129 +484,145 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
       <header className="relative flex items-center justify-between px-5 pt-[max(16px,env(safe-area-inset-top))] pb-1 shrink-0 z-20">
         {previewSkinId ? (
           <>
-            <button
-              type="button"
+            <GlassButton
+              size="md"
+              material="clear"
+              tint={0.22}
+              glassDisabled={settings.liteEffectsMode}
+              icon={<X className="w-4 h-4" />}
               onClick={onExitPreview}
               aria-label="Exit theme preview"
-              className="w-10 h-10 rounded-full flex items-center justify-center bg-black/35 text-white/85 cursor-pointer active:scale-90 transition-transform"
-            >
-              <X className="w-4 h-4" />
-            </button>
+              className="!bg-black/35 !text-white/90"
+            />
 
-            <button
-              type="button"
+            <GlassButton
+              size="sm"
+              material="tinted"
+              glassDisabled={settings.liteEffectsMode}
               onClick={onApplyPreview}
-              className="px-4 py-1.5 rounded-full font-condensed text-[12px] font-bold tracking-[0.08em] uppercase shadow-lg whitespace-nowrap cursor-pointer active:scale-95 transition-transform"
+              className="font-condensed text-[12px] font-bold tracking-[0.08em] uppercase shadow-lg whitespace-nowrap"
               style={{ backgroundColor: skin.accent, color: skin.accentText }}
             >
               PREVIEWING {previewSkinId === 'vice6' ? 'VICE VI' : previewSkinId.toUpperCase()} • APPLY
-            </button>
+            </GlassButton>
 
-            <button
-              type="button"
+            <GlassButton
+              size="md"
+              material="clear"
+              tint={0.06}
+              glassDisabled={settings.liteEffectsMode}
+              icon={<SlidersHorizontal className="w-[19px] h-[19px]" strokeWidth={1.8} />}
               onClick={onOpenSettings}
               aria-label="Skins and settings"
-              className="w-10 h-10 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
+              className="!bg-transparent !border-transparent !shadow-none"
               style={{ color: skin.inkMuted }}
-            >
-              <SlidersHorizontal className="w-[19px] h-[19px]" strokeWidth={1.8} />
-            </button>
+            />
           </>
         ) : (
           <>
-            <div className="flex items-center gap-0.5">
-              <button
-                type="button"
-                onClick={onOpenHistory}
-                aria-label="History"
-                className="w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
-                style={{ color: skin.inkMuted }}
+            <GlassButtonGroup aria-label="Calculator tools">
+              <GlassButtonGroup
+                size="md"
+                material="clear"
+                tint={0.34}
+                optics={{
+                  tintColor: skin.isDark ? '#181922' : '#ffffff',
+                  borderColor: skin.isDark ? '#ffffff' : '#0f172a',
+                  borderAlpha: skin.isDark ? 0.14 : 0.08,
+                  mirror: 0,
+                  cursorLight: false,
+                }}
+                glassDisabled={settings.liteEffectsMode}
               >
-                <Clock className="w-[19px] h-[19px]" strokeWidth={1.8} />
-              </button>
+                <GlassButtonGroupItem
+                  reveal="History"
+                  onClick={onOpenHistory}
+                  aria-label="History"
+                  style={{ color: skin.inkMuted }}
+                >
+                  <Clock className="w-[18px] h-[18px]" strokeWidth={1.85} />
+                </GlassButtonGroupItem>
 
-              <AnimatePresence>
                 {settings.scientificAndConverter && (
-                  <motion.button
-                    key="sci-toggle"
-                    type="button"
-                    initial={{ opacity: 0, scale: 0.65 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.65 }}
-                    transition={{ duration: settings.liteEffectsMode ? 0.1 : 0.17, ease: [0.16, 1, 0.3, 1] }}
+                  <GlassButtonGroupItem
+                    reveal="Sci"
+                    active={sciOpen}
+                    activeStyle={{
+                      backgroundColor: skin.accent,
+                      color: skin.accentText,
+                    }}
                     onClick={onToggleSci}
                     aria-label="Scientific functions and formula builder"
                     aria-expanded={sciOpen}
-                    className="w-11 h-11 rounded-full flex items-center justify-center transition-colors duration-150 active:scale-90 cursor-pointer font-bold text-[18px]"
-                    style={{
-                      backgroundColor: sciOpen ? skin.accent : 'transparent',
-                      color: sciOpen ? skin.accentText : skin.inkMuted,
-                    }}
+                    className="font-bold text-[17px]"
+                    style={!sciOpen ? { color: skin.inkMuted } : undefined}
                     data-testid="toggle-sci-btn"
                   >
                     Σ
-                  </motion.button>
+                  </GlassButtonGroupItem>
                 )}
-              </AnimatePresence>
 
-              <button
-                type="button"
-                onClick={onToggleVars}
-                aria-label="Variables and constants"
-                aria-expanded={varsOpen}
-                className="w-11 h-11 rounded-full flex items-center justify-center transition-colors duration-150 active:scale-90 cursor-pointer font-bold italic text-[17px]"
-                style={{
-                  backgroundColor: varsOpen ? skin.accent : 'transparent',
-                  color: varsOpen ? skin.accentText : skin.inkMuted,
-                }}
-              >
-                x
-              </button>
-            </div>
+                <GlassButtonGroupItem
+                  reveal="Vars"
+                  active={varsOpen}
+                  activeStyle={{
+                    backgroundColor: skin.accent,
+                    color: skin.accentText,
+                  }}
+                  onClick={onToggleVars}
+                  aria-label="Variables and constants"
+                  aria-expanded={varsOpen}
+                  className="font-bold italic text-[16px]"
+                  style={!varsOpen ? { color: skin.inkMuted } : undefined}
+                >
+                  x
+                </GlassButtonGroupItem>
+              </GlassButtonGroup>
+            </GlassButtonGroup>
 
-            <div className="flex items-center gap-0.5">
+            <GlassButtonGroup
+              aria-label="Utilities and settings"
+              size="md"
+              material="clear"
+              tint={0.34}
+              optics={{
+                tintColor: skin.isDark ? '#181922' : '#ffffff',
+                borderColor: skin.isDark ? '#ffffff' : '#0f172a',
+                borderAlpha: skin.isDark ? 0.14 : 0.08,
+                mirror: 0,
+                cursorLight: false,
+              }}
+              glassDisabled={settings.liteEffectsMode}
+            >
               {canExport && (
-                <button
-                  type="button"
+                <GlassButtonGroupItem
                   onClick={onOpenExport}
                   aria-label="Export expression and result"
-                  className="w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
                   style={{ color: skin.inkMuted }}
                   data-testid="open-export-btn"
                 >
-                  <Share className="w-[18px] h-[18px]" strokeWidth={1.85} />
-                </button>
+                  <Share className="w-[17px] h-[17px]" strokeWidth={1.85} />
+                </GlassButtonGroupItem>
               )}
 
-              <AnimatePresence>
-                {settings.scientificAndConverter && (
-                  <motion.button
-                    key="converter-toggle"
-                    type="button"
-                    initial={{ opacity: 0, scale: 0.65 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.65 }}
-                    transition={{ duration: settings.liteEffectsMode ? 0.1 : 0.17, ease: [0.16, 1, 0.3, 1] }}
-                    onClick={onOpenConverter}
-                    aria-label="Unit converter"
-                    className="w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
-                    style={{ color: skin.inkMuted }}
-                  >
-                    <RulerIcon className="w-[22px] h-[22px]" />
-                  </motion.button>
-                )}
-              </AnimatePresence>
+              {settings.scientificAndConverter && (
+                <GlassButtonGroupItem
+                  onClick={onOpenConverter}
+                  aria-label="Unit converter"
+                  style={{ color: skin.inkMuted }}
+                >
+                  <RulerIcon className="w-[20px] h-[20px]" />
+                </GlassButtonGroupItem>
+              )}
 
-              <button
-                type="button"
+              <GlassButtonGroupItem
                 onClick={onOpenSettings}
                 aria-label="Skins and settings"
-                className="w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
                 style={{ color: skin.inkMuted }}
               >
-                <SlidersHorizontal className="w-[20px] h-[20px]" strokeWidth={1.9} />
-              </button>
-            </div>
+                <SlidersHorizontal className="w-[18px] h-[18px]" strokeWidth={1.9} />
+              </GlassButtonGroupItem>
+            </GlassButtonGroup>
           </>
         )}
       </header>
@@ -601,19 +630,25 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
       {/* Detective Case Progress / Discovery Pill (anchored cleanly below header bar) */}
       <AnimatePresence mode="wait">
         {detectivePill && !previewSkinId && (
-          <motion.button
+          <motion.div
             key={detectivePill}
-            type="button"
             initial={settings.liteEffectsMode ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={settings.liteEffectsMode ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.92 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            onClick={onOpenDetectiveCase}
-            className="absolute left-1/2 -translate-x-1/2 top-[calc(max(16px,env(safe-area-inset-top))+48px)] z-30 px-3.5 py-1 rounded-full bg-[#C92D22] text-white font-condensed text-[10.5px] font-bold tracking-[0.11em] uppercase shadow-[0_6px_18px_rgba(201,45,34,0.4)] border border-white/25 whitespace-nowrap cursor-pointer active:scale-95 transition-transform"
-            data-testid="detective-pill"
+            className="absolute left-1/2 -translate-x-1/2 top-[calc(max(16px,env(safe-area-inset-top))+48px)] z-30"
           >
-            {detectivePill}
-          </motion.button>
+            <GlassButton
+              size="xs"
+              material="tinted"
+              glassDisabled={settings.liteEffectsMode}
+              onClick={onOpenDetectiveCase}
+              className="!h-7 !px-3.5 bg-[#C92D22] text-white font-condensed text-[10.5px] font-bold tracking-[0.11em] uppercase shadow-[0_6px_18px_rgba(201,45,34,0.4)] whitespace-nowrap"
+              data-testid="detective-pill"
+            >
+              {detectivePill}
+            </GlassButton>
+          </motion.div>
         )}
       </AnimatePresence>
 
@@ -655,14 +690,23 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
               initial={{ scale: 0.35, opacity: 0.45 }}
               animate={{ scale: 1.55, opacity: 0 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
               className="pointer-events-none absolute w-48 h-48 rounded-full border-2 z-10"
               style={{ borderColor: skin.accent }}
             />
           )}
         </AnimatePresence>
 
-        {/* Accent Starburst Rays on '=' or 'C' when Lite Effects Mode is OFF */}
+        {/* Zero-lag GPU Answer Ripple on '=' evaluation */}
+        {evalPulse && !settings.liteEffectsMode && (
+          <div
+            key={`eval-ring-${evaluateTick}`}
+            className="anim-equals-ring pointer-events-none absolute w-52 h-52 rounded-full border-2 z-10"
+            style={{ borderColor: skin.accentSoft }}
+          />
+        )}
+
+        {/* Starburst Rays on 'C' clear */}
         <AnimatePresence>
           {burstEvent && (
             <StarburstOverlay
@@ -696,23 +740,30 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
         {/* DEG / RAD Pill Toggle when Scientific Mode is Open */}
         <AnimatePresence>
           {sciOpen && (
-            <motion.button
-              type="button"
+            <motion.div
               initial={{ opacity: 0, scale: 0.85, y: -4 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.85, y: -4 }}
               transition={{ duration: 0.16 }}
-              onClick={onToggleAngleUnit}
-              aria-label={`Angle unit ${settings.angleUnit}`}
-              className="absolute top-2 left-5 px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wider cursor-pointer active:scale-95 transition-transform"
-              style={{
-                border: `1.5px solid ${skin.accent}`,
-                color: skin.accent,
-                backgroundColor: skin.accentSoft,
-              }}
+              className="absolute top-2 left-5 z-20"
             >
-              {settings.angleUnit}
-            </motion.button>
+              <GlassButton
+                size="xs"
+                material="clear"
+                tint={0.28}
+                optics={{ mirror: 0, cursorLight: false }}
+                glassDisabled={settings.liteEffectsMode}
+                onClick={onToggleAngleUnit}
+                aria-label={`Angle unit ${settings.angleUnit}`}
+                className="!h-6 !px-2.5 text-[11px] font-bold tracking-wider"
+                style={{
+                  color: skin.accent,
+                  backgroundColor: skin.accentSoft,
+                }}
+              >
+                {settings.angleUnit}
+              </GlassButton>
+            </motion.div>
           )}
         </AnimatePresence>
 
@@ -874,6 +925,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
           onDoubleClick={() => {
             if (
               detectiveBanner ||
+              hasKisiMiniCard ||
               (!hasTextMode && display.isMutedZero) ||
               activeMainValue === 'Error' ||
               activeMainValue === '...'
@@ -884,125 +936,148 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
           }}
           className="relative z-10 w-full flex flex-col items-center justify-center cursor-pointer"
           data-testid="calculator-main-display"
-          data-value={detectiveBanner ? detectiveBanner.headline : activeMainValue}
+          data-value={
+            detectiveBanner
+              ? detectiveBanner.headline
+              : hasKisiMiniCard
+                ? kisiMiniResult?.headline
+                : activeMainValue
+          }
         >
-          <TiltDisplayStage
-            liteEffectsMode={settings.liteEffectsMode}
-            isMuted={!detectiveBanner && !hasTextMode && display.isMutedZero}
-            isHeadline={Boolean(detectiveBanner)}
-            onHoldStart={detectiveBanner ? undefined : startCopyHold}
-            onHoldCancel={cancelCopyHold}
-          >
-            {detectiveBanner ? (
-              <div
-                className="w-full flex flex-col items-center justify-center"
-                data-testid="detective-headline-banner"
-              >
+          {hasKisiMiniCard && kisiMiniResult ? (
+            <KisiMiniEasterEggCard
+              result={kisiMiniResult}
+              skin={skin}
+              liteEffectsMode={settings.liteEffectsMode}
+              onDismiss={() => onDismissKisiMini?.()}
+            />
+          ) : (
+            <TiltDisplayStage
+              liteEffectsMode={settings.liteEffectsMode}
+              isMuted={!detectiveBanner && !hasTextMode && display.isMutedZero}
+              isHeadline={Boolean(detectiveBanner)}
+              onHoldStart={detectiveBanner ? undefined : startCopyHold}
+              onHoldCancel={cancelCopyHold}
+            >
+              {detectiveBanner ? (
+                <div
+                  className="w-full flex flex-col items-center justify-center"
+                  data-testid="detective-headline-banner"
+                >
+                  <DotMatrixDisplay
+                    value={detectiveBanner.headline}
+                    skin={skin}
+                    legacyFont={settings.legacyFont}
+                    liteEffectsMode={settings.liteEffectsMode}
+                    isHeadline={true}
+                    baseHeight={46}
+                    maxWidth={334}
+                    evaluateTick={evaluateTick}
+                    isEvaluated={true}
+                  />
+                  {detectiveBanner.subNote && (
+                    <div
+                      className="mt-1 font-condensed text-[12.5px] font-bold tracking-wide"
+                      style={{ color: skin.accent }}
+                      data-testid="detective-banner-subnote"
+                    >
+                      {detectiveBanner.subNote}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onOpenDetectiveCase}
+                    className="mt-1.5 text-center text-[12px] font-medium leading-snug px-4 max-w-[330px] cursor-pointer hover:underline"
+                    style={{ color: skin.inkMuted }}
+                    data-testid="detective-banner-subtitle"
+                  >
+                    {detectiveBanner.subtitle}
+                  </button>
+                </div>
+              ) : (
                 <DotMatrixDisplay
-                  value={detectiveBanner.headline}
+                  value={formattedMain}
                   skin={skin}
                   legacyFont={settings.legacyFont}
                   liteEffectsMode={settings.liteEffectsMode}
-                  isHeadline={true}
-                  baseHeight={46}
-                  maxWidth={334}
+                  isMuted={!hasTextMode && display.isMutedZero}
+                  baseHeight={
+                    showGraph
+                      ? sciOpen || varsOpen
+                        ? 56
+                        : 82
+                      : sciOpen && varsOpen
+                        ? 72
+                        : sciOpen || varsOpen
+                          ? 88
+                          : 132
+                  }
+                  maxWidth={326}
                   evaluateTick={evaluateTick}
-                  isEvaluated={true}
+                  clearTick={clearTick}
+                  replaceTick={replaceTick}
+                  isEvaluated={hasTextMode ? Boolean(textEval?.ok) : calcState.justEvaluated}
                 />
-                {detectiveBanner.subNote && (
-                  <div
-                    className="mt-1 font-condensed text-[12.5px] font-bold tracking-wide"
-                    style={{ color: skin.accent }}
-                    data-testid="detective-banner-subnote"
-                  >
-                    {detectiveBanner.subNote}
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={onOpenDetectiveCase}
-                  className="mt-1.5 text-center text-[12px] font-medium leading-snug px-4 max-w-[330px] cursor-pointer hover:underline"
-                  style={{ color: skin.inkMuted }}
-                  data-testid="detective-banner-subtitle"
-                >
-                  {detectiveBanner.subtitle}
-                </button>
-              </div>
-            ) : (
-              <DotMatrixDisplay
-                value={formattedMain}
-                skin={skin}
-                legacyFont={settings.legacyFont}
-                liteEffectsMode={settings.liteEffectsMode}
-                isMuted={!hasTextMode && display.isMutedZero}
-                baseHeight={
-                  showGraph
-                    ? sciOpen || varsOpen
-                      ? 56
-                      : 82
-                    : sciOpen && varsOpen
-                      ? 72
-                      : sciOpen || varsOpen
-                        ? 88
-                        : 132
-                }
-                maxWidth={326}
-                evaluateTick={evaluateTick}
-                clearTick={clearTick}
-                replaceTick={replaceTick}
-                isEvaluated={hasTextMode ? Boolean(textEval?.ok) : calcState.justEvaluated}
-              />
-            )}
-          </TiltDisplayStage>
+              )}
+            </TiltDisplayStage>
+          )}
 
           {/* Dual Rational Fraction Output alongside messy decimals */}
-          {!detectiveBanner && activeFraction && (
-            <button
-              type="button"
+          {!detectiveBanner && !hasKisiMiniCard && activeFraction && (
+            <GlassButton
+              size="xs"
+              material="clear"
+              tint={0.18}
+              optics={{ mirror: 0, cursorLight: false }}
+              glassDisabled={settings.liteEffectsMode}
               onClick={(e) => {
                 e.stopPropagation();
                 onCopyAnswer(activeFraction.formatted);
               }}
               aria-label={`Copy exact fraction ${activeFraction.formatted}`}
-              className="mt-1 px-2 py-0.5 font-mono-tabular text-[13.5px] font-bold tracking-tight flex items-center gap-1.5 cursor-pointer active:scale-95 transition-transform"
+              className="mt-1 !h-7 !px-3 font-mono-tabular text-[13.5px] font-bold tracking-tight"
               style={{ color: skin.accent }}
               data-testid="dual-fraction-output"
             >
               <span className="opacity-70">=</span>
               <span>{activeFraction.formatted}</span>
-            </button>
+            </GlassButton>
           )}
 
           {/* Error hint in text mode when explicitly submitted */}
-          {!detectiveBanner && hasTextMode && textCommitted && !textEval?.ok && textEval?.error && (
+          {!detectiveBanner && !hasKisiMiniCard && hasTextMode && textCommitted && !textEval?.ok && textEval?.error && (
             <span className="mt-1 text-[11px] font-medium" style={{ color: skin.inkMuted }}>
               {textEval.error}
             </span>
           )}
 
           {/* Multiple solutions list when equation yields more than one answer */}
-          {!detectiveBanner && activeSolvedAnswers.length > 1 && (
+          {!detectiveBanner && !hasKisiMiniCard && activeSolvedAnswers.length > 1 && (
             <div
               className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5 px-3 max-w-[340px]"
               data-testid="multi-answer-list"
             >
               {activeSolvedAnswers.map((ans, idx) => (
-                <button
+                <GlassButton
                   key={`${idx}-${ans}`}
-                  type="button"
+                  size="xs"
+                  material="clear"
+                  tint={0.22}
+                  optics={{ mirror: 0, cursorLight: false }}
+                  glassDisabled={settings.liteEffectsMode}
                   onClick={(e) => {
                     e.stopPropagation();
                     const copyPart = ans.includes('=') ? ans.split('=').slice(1).join('=').trim() : ans;
                     onCopyAnswer(copyPart);
                   }}
-                  className="px-2.5 py-0.5 rounded-full font-condensed text-[12px] font-bold tracking-wide cursor-pointer active:scale-95 transition-transform"
+                  className="!h-6 !px-2.5 font-condensed text-[12px] font-bold tracking-wide"
                   style={{
                     backgroundColor: skin.accentSoft,
                     color: skin.accent,
                   }}
                 >
                   {ans}
-                </button>
+                </GlassButton>
               ))}
             </div>
           )}
@@ -1019,22 +1094,26 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
           )}
 
           {graphModel?.plottable && !graphVisible && (
-            <button
-              type="button"
+            <GlassButton
+              size="xs"
+              material="clear"
+              tint={0.24}
+              optics={{ mirror: 0, cursorLight: false }}
+              glassDisabled={settings.liteEffectsMode}
+              icon={<LineChart className="w-3 h-3" />}
               onClick={(e) => {
                 e.stopPropagation();
                 setGraphVisible(true);
               }}
               aria-label="Show equation graph"
-              className="mt-1.5 px-2.5 py-0.5 rounded-full font-condensed text-[11px] font-bold tracking-wider uppercase flex items-center gap-1 cursor-pointer active:scale-95 transition-transform"
+              className="mt-1.5 !h-7 !px-3 font-condensed text-[11px] font-bold tracking-wider uppercase"
               style={{
                 backgroundColor: skin.accentSoft,
                 color: skin.accent,
               }}
             >
-              <LineChart className="w-3 h-3" />
               SHOW GRAPH
-            </button>
+            </GlassButton>
           )}
 
           {/* Contextual Tip: Hold answer to copy */}
@@ -1075,11 +1154,6 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
           </AnimatePresence>
         </div>
         </div>
-
-        {/* Theme-Specific Launch Intro Emblem Animation */}
-        <AnimatePresence>
-          {showLaunchIntro && <ThemeLaunchSplash skin={skin} />}
-        </AnimatePresence>
       </div>
 
       {/* Curated Scientific & Formula Drawer (Merged under Σ) */}
@@ -1258,11 +1332,11 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
       <AnimatePresence initial={false}>
         {varsOpen && (
           <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: settings.liteEffectsMode ? 0.12 : 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 overflow-hidden px-4 shrink-0"
+            initial={{ opacity: 0, y: -10, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.985 }}
+            transition={settings.liteEffectsMode ? { duration: 0.1 } : SPRING_DRAWER}
+            className="relative z-10 px-4 shrink-0 will-change-[transform,opacity]"
             data-testid="variables-constants-drawer"
           >
             <div
@@ -1277,35 +1351,48 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                 >
                   VARIABLES & CONSTANTS
                 </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
+                <GlassButtonGroup
+                  size="xs"
+                  material="clear"
+                  tint={skin.isDark ? 0.42 : 0.68}
+                  optics={{
+                    tintColor: skin.isDark ? '#181922' : '#ffffff',
+                    borderColor: skin.isDark ? '#ffffff' : '#0f172a',
+                    borderAlpha: skin.isDark ? 0.14 : 0.08,
+                    mirror: 0,
+                    cursorLight: false,
+                  }}
+                  glassDisabled={settings.liteEffectsMode}
+                  aria-label="Graph and solve variable options"
+                >
+                  <GlassButtonGroupItem
+                    active={graphVisible}
+                    activeStyle={{
+                      backgroundColor: skin.accentSoft,
+                      color: skin.accent,
+                    }}
                     onClick={() => setGraphVisible((v) => !v)}
                     aria-label="Toggle equation graph"
-                    className="px-2 py-0.5 rounded-full font-condensed text-[10px] font-bold tracking-wider uppercase flex items-center gap-1 cursor-pointer active:scale-95 transition-transform"
-                    style={{
-                      backgroundColor: graphVisible ? skin.accentSoft : 'transparent',
-                      color: graphVisible ? skin.accent : skin.inkMuted,
-                      border: `1px solid ${graphVisible ? skin.accent : skin.divider}`,
-                    }}
+                    className="gap-1 !px-2 font-condensed text-[10px] font-bold tracking-wider uppercase"
+                    style={!graphVisible ? { color: skin.inkMuted } : undefined}
                   >
                     <LineChart className="w-2.5 h-2.5" />
-                    GRAPH
-                  </button>
-                  <button
-                    type="button"
+                    <span>GRAPH</span>
+                  </GlassButtonGroupItem>
+                  <GlassButtonGroupItem
+                    active={Boolean(solveTargetVar)}
+                    activeStyle={{
+                      backgroundColor: skin.accentSoft,
+                      color: skin.accent,
+                    }}
                     onClick={() => onCycleSolveTargetVar(varsInExpr)}
                     aria-label="Cycle variable to solve for"
-                    className="px-2 py-0.5 rounded-full font-condensed text-[10px] font-bold tracking-wider uppercase cursor-pointer active:scale-95 transition-transform"
-                    style={{
-                      backgroundColor: solveTargetVar ? skin.accentSoft : 'transparent',
-                      color: solveTargetVar ? skin.accent : skin.inkMuted,
-                      border: `1px solid ${solveTargetVar ? skin.accent : skin.divider}`,
-                    }}
+                    className="!px-2 font-condensed text-[10px] font-bold tracking-wider uppercase"
+                    style={!solveTargetVar ? { color: skin.inkMuted } : undefined}
                   >
                     SOLVE FOR: {solveTargetVar ?? 'AUTO'}
-                  </button>
-                </div>
+                  </GlassButtonGroupItem>
+                </GlassButtonGroup>
               </div>
 
               {/* Row 1: 8 symbolic variables + equation '=' and system ',' */}
@@ -1369,15 +1456,21 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
 
       {/* Main 4 x 5 Keypad (memoized for zero typing lag) */}
       <motion.div
-        initial={showLaunchIntro ? { opacity: 0, y: 12 } : false}
+        initial={!launchIntroFromOpaque && showLaunchIntro ? { opacity: 0, y: 12 } : false}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.34, delay: showLaunchIntro ? 0.14 : 0, ease: [0.16, 1, 0.3, 1] }}
+        transition={{
+          duration: 0.34,
+          delay: !launchIntroFromOpaque && showLaunchIntro ? 0.14 : 0,
+          ease: [0.16, 1, 0.3, 1],
+        }}
         className="relative z-10 px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-1 shrink-0"
       >
         <MainKeypadGrid
           skin={skin}
           hasPhotoWallpaper={hasPhotoWallpaper}
           hasTextMode={hasTextMode}
+          evaluateTick={evaluateTick}
+          liteEffectsMode={settings.liteEffectsMode}
           onDigit={onDigit}
           onOperator={onOperator}
           onPercent={onPercent}
@@ -1396,14 +1489,16 @@ interface MainKeypadGridProps {
   skin: SkinTheme;
   hasPhotoWallpaper: boolean;
   hasTextMode: boolean;
+  evaluateTick: number;
+  liteEffectsMode: boolean;
   onDigit: (d: string) => void;
   onOperator: (op: string) => void;
   onPercent: () => void;
   onToggleSign: () => void;
   onBackspace: () => void;
   onClear: () => void;
-  onEquals: () => void;
-  onTextExprSubmit: () => void;
+  onEquals: (triggerEl?: Element | null) => void;
+  onTextExprSubmit: (triggerEl?: Element | null) => void;
 }
 
 const KEY_LAYOUT: Array<{ id: string; label: string; kind: 'fn' | 'num' | 'op'; ariaLabel: string }> = [
@@ -1433,6 +1528,8 @@ const MainKeypadGrid: React.FC<MainKeypadGridProps> = React.memo(({
   skin,
   hasPhotoWallpaper,
   hasTextMode,
+  evaluateTick,
+  liteEffectsMode,
   onDigit,
   onOperator,
   onPercent,
@@ -1442,7 +1539,7 @@ const MainKeypadGrid: React.FC<MainKeypadGridProps> = React.memo(({
   onEquals,
   onTextExprSubmit,
 }) => {
-  const dispatchKey = (id: string) => {
+  const dispatchKey = (id: string, triggerEl?: Element | null) => {
     switch (id) {
       case 'C':
         onClear();
@@ -1457,8 +1554,8 @@ const MainKeypadGrid: React.FC<MainKeypadGridProps> = React.memo(({
         onToggleSign();
         break;
       case '=':
-        if (hasTextMode) onTextExprSubmit();
-        else onEquals();
+        if (hasTextMode) onTextExprSubmit(triggerEl);
+        else onEquals(triggerEl);
         break;
       case '÷':
       case '×':
@@ -1477,6 +1574,52 @@ const MainKeypadGrid: React.FC<MainKeypadGridProps> = React.memo(({
       {KEY_LAYOUT.map((k) => {
         const isOp = k.kind === 'op';
         const isFn = k.kind === 'fn';
+
+        if (k.id === '=') {
+          return (
+            <button
+              key={k.id}
+              type="button"
+              data-glass-host={liteEffectsMode ? undefined : ''}
+              onPointerDown={(e) => {
+                e.currentTarget.setAttribute('data-pressed', 'true');
+              }}
+              onPointerUp={(e) => {
+                e.currentTarget.removeAttribute('data-pressed');
+              }}
+              onPointerCancel={(e) => {
+                e.currentTarget.removeAttribute('data-pressed');
+              }}
+              onPointerLeave={(e) => {
+                e.currentTarget.removeAttribute('data-pressed');
+              }}
+              onClick={(e) => dispatchKey(k.id, e.currentTarget)}
+              aria-label={k.ariaLabel}
+              className="calc-key relative h-[clamp(44px,6.6dvh,54px)] w-full max-w-[76px] mx-auto my-auto rounded-full flex items-center justify-center cursor-pointer shadow-sm"
+              style={{
+                backgroundColor: skin.accent,
+                color: skin.accentText,
+              }}
+              data-testid="keypad-equals-btn"
+            >
+              {!liteEffectsMode && (
+                <GlassLayer
+                  material="tinted"
+                  tint={0.88}
+                  pulse={evaluateTick}
+                  pulseHold={0.28}
+                  ignoreGlobalDisable
+                />
+              )}
+              <span
+                className="relative z-10 font-condensed leading-none tabular-nums text-[30px] sm:text-[32px] font-bold"
+                style={{ scale: 'var(--glass-bend, 1)' } as React.CSSProperties}
+              >
+                {k.label}
+              </span>
+            </button>
+          );
+        }
 
         return (
           <button
@@ -1656,13 +1799,12 @@ const TiltDisplayStage: React.FC<TiltDisplayStageProps> = ({
   );
 };
 
-const StarburstOverlay: React.FC<{ kind: 'equals' | 'clear'; color: string }> = ({
-  kind,
+const StarburstOverlay: React.FC<{ kind: 'clear'; color: string }> = ({
   color,
 }) => {
-  const rays = kind === 'clear' ? BURST_RAYS_CLEAR : BURST_RAYS_EQUALS;
-  const travel = kind === 'clear' ? 92 : 52;
-  const durMs = kind === 'clear' ? 360 : 300;
+  const rays = BURST_RAYS_CLEAR;
+  const travel = 92;
+  const durMs = 360;
 
   return (
     <div

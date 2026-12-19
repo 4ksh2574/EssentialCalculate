@@ -83,12 +83,16 @@ export interface SettingsState {
   hapticFeedback: boolean;
   hapticIntensity: number; // 0 to 100
   liteEffectsMode: boolean;
+  liquidGlass: boolean;
   angleUnit: AngleUnit;
   unlockedItems: string[];
   themeWallpapers?: Partial<Record<SkinId, string>>;
   wallpaperSeedColor?: string;
   wallpaperColorSource?: 'device' | 'image' | 'custom';
   syncSystemColorMode: boolean;
+  colorModeOverride?: 'light' | 'dark' | null;
+  lastLightSkin?: SkinId;
+  lastDarkSkin?: SkinId;
   autoCheckUpdates: boolean;
   githubRepo: string;
 }

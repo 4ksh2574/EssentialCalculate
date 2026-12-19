@@ -1,8 +1,10 @@
 import React from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useDragControls } from 'motion/react';
 import { Newspaper } from 'lucide-react';
+import { GlassButton } from '@/components/liquid-glass';
 import { HistoryItem, SkinTheme } from '../types/calculator';
 import { formatNumberString } from '../logic/calculator';
+import { SPRING_SHEET, shouldDismissSheetDrag } from '../logic/motionPhysics';
 
 interface HistorySheetProps {
   open: boolean;
@@ -27,6 +29,8 @@ export const HistorySheet: React.FC<HistorySheetProps> = ({
   showTodaysEdition = false,
   onOpenTodaysEdition,
 }) => {
+  const dragControls = useDragControls();
+
   return (
     <AnimatePresence>
       {open && (
@@ -45,12 +49,26 @@ export const HistorySheet: React.FC<HistorySheetProps> = ({
           <motion.div
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
-            exit={{ y: '100%' }}
+            exit={{
+              y: '100%',
+              transition: { duration: liteEffectsMode ? 0.14 : 0.22, ease: [0.32, 0.72, 0, 1] },
+            }}
             transition={
               liteEffectsMode
                 ? { duration: 0.16, ease: [0.16, 1, 0.3, 1] }
-                : { type: 'spring', damping: 38, stiffness: 460, mass: 0.85 }
+                : SPRING_SHEET
             }
+            drag={liteEffectsMode ? false : 'y'}
+            dragListener={false}
+            dragControls={dragControls}
+            dragConstraints={{ top: 0, bottom: 320 }}
+            dragSnapToOrigin
+            dragElastic={{ top: 0.04, bottom: 0.2 }}
+            onDragEnd={(_, info) => {
+              if (shouldDismissSheetDrag(info.offset.y, info.velocity.y)) {
+                onClose();
+              }
+            }}
             role="dialog"
             aria-label="Calculation history"
             className={`relative z-10 w-full rounded-t-[26px] shadow-2xl flex flex-col max-h-[62%] min-h-[340px] will-change-transform ${
@@ -58,49 +76,61 @@ export const HistorySheet: React.FC<HistorySheetProps> = ({
             }`}
             style={{ backgroundColor: skin.sheetBg, color: skin.ink }}
           >
-            {/* Drag Handle */}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close history"
-              className="w-full pt-3 pb-1 flex justify-center cursor-pointer shrink-0"
-            >
-              <span
-                className="w-10 h-1 rounded-full opacity-25"
-                style={{ backgroundColor: skin.ink }}
-              />
-            </button>
-
-            {/* Header */}
+            {/* Drag Handle + Header */}
             <div
-              className="flex items-center justify-between px-6 pt-2 pb-3.5 shrink-0"
-              style={{ borderBottom: `1px solid ${skin.divider}` }}
+              onPointerDown={(e) => {
+                if (!liteEffectsMode) dragControls.start(e);
+              }}
+              className="touch-none shrink-0"
             >
-              <h2 className="font-condensed text-[20px] font-bold tracking-wide uppercase">
-                HISTORY
-              </h2>
               <button
                 type="button"
-                onClick={onClearAll}
-                disabled={items.length === 0}
-                className="font-condensed text-[14px] font-bold tracking-wider uppercase cursor-pointer transition-opacity disabled:opacity-35 active:scale-95"
-                style={{ color: skin.accent }}
+                onClick={onClose}
+                aria-label="Close history"
+                className="w-full pt-3 pb-1 flex justify-center cursor-pointer shrink-0"
               >
-                CLEAR ALL
+                <span
+                  className="w-10 h-1 rounded-full opacity-25"
+                  style={{ backgroundColor: skin.ink }}
+                />
               </button>
+
+              <div
+                className="flex items-center justify-between px-6 pt-2 pb-3.5 shrink-0"
+                style={{ borderBottom: `1px solid ${skin.divider}` }}
+              >
+                <h2 className="font-condensed text-[20px] font-bold tracking-wide uppercase">
+                  HISTORY
+                </h2>
+                <GlassButton
+                  size="sm"
+                  material="clear"
+                  tint={0.18}
+                  optics={{ mirror: 0, cursorLight: false }}
+                  glassDisabled={liteEffectsMode}
+                  onClick={onClearAll}
+                  disabled={items.length === 0}
+                  className="!h-8 !px-3 font-condensed text-[13px] font-bold tracking-wider uppercase"
+                  style={{ color: skin.accent }}
+                >
+                  CLEAR ALL
+                </GlassButton>
+              </div>
             </div>
 
             {/* Scrollable Body */}
-            <div className="flex-1 overflow-y-auto px-6 py-4 no-scrollbar">
+            <div className="flex-1 overflow-y-auto overscroll-contain px-6 py-4 no-scrollbar">
               {showTodaysEdition && onOpenTodaysEdition && (
-                <button
-                  type="button"
+                <GlassButton
+                  size="lg"
+                  material="tinted"
+                  optics={{ mirror: 0, cursorLight: false }}
+                  glassDisabled={liteEffectsMode}
                   onClick={onOpenTodaysEdition}
-                  className="w-full mb-5 rounded-2xl p-3.5 flex items-center gap-3.5 text-left cursor-pointer active:scale-[0.985] transition-transform shadow-md"
+                  className="w-full !h-auto !rounded-2xl !p-3.5 mb-5 flex items-center !justify-start gap-3.5 text-left shadow-md"
                   style={{
                     backgroundColor: skin.isDark ? skin.cardBg : '#1A1815',
                     color: skin.isDark ? skin.ink : '#FAF7F0',
-                    border: `1px solid ${skin.divider}`,
                   }}
                   data-testid="todays-edition-btn"
                 >
@@ -110,7 +140,7 @@ export const HistorySheet: React.FC<HistorySheetProps> = ({
                   >
                     <Newspaper className="w-5 h-5" />
                   </span>
-                  <div className="min-w-0">
+                  <div className="min-w-0 text-left">
                     <div className="font-condensed text-[16px] font-bold tracking-wider uppercase leading-tight">
                       TODAY&apos;S EDITION
                     </div>
@@ -118,7 +148,7 @@ export const HistorySheet: React.FC<HistorySheetProps> = ({
                       Hot off the press. Tap to read.
                     </div>
                   </div>
-                </button>
+                </GlassButton>
               )}
 
               {items.length === 0 && !showTodaysEdition ? (

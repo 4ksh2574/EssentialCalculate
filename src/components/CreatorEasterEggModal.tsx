@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ExternalLink, Lock, RotateCw, X } from 'lucide-react';
+import { GlassButton } from '@/components/liquid-glass';
 import { SkinTheme } from '../types/calculator';
 
 interface CreatorEasterEggModalProps {
@@ -126,20 +127,22 @@ export const CreatorEasterEggModal: React.FC<CreatorEasterEggModalProps> = ({
                   </span>
                 </div>
 
-                <button
-                  type="button"
+                <GlassButton
+                  size="sm"
+                  material="clear"
+                  tint={0.24}
+                  glassDisabled={liteEffectsMode}
+                  icon={<X className="w-4 h-4" />}
                   onClick={onClose}
                   aria-label="Close creator window"
                   data-testid="easter-egg-close"
-                  className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
+                  className="!size-8"
                   style={{
                     backgroundColor: skin.cardBg,
                     color: skin.inkMuted,
-                    border: `1px solid ${skin.divider}`,
+                    borderColor: skin.divider,
                   }}
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                />
               </div>
 
               <motion.div
@@ -248,15 +251,17 @@ export const CreatorEasterEggModal: React.FC<CreatorEasterEggModalProps> = ({
                   </div>
 
                   <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
+                    <GlassButton
+                      size="xs"
+                      material="clear"
+                      tint={0.14}
+                      glassDisabled={liteEffectsMode}
+                      icon={<RotateCw className={`w-3.5 h-3.5 ${!iframeLoaded && !iframeError ? 'animate-spin' : ''}`} />}
                       onClick={handleReload}
                       aria-label="Reload essential.oneapp.dev"
-                      className="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
+                      className="!size-7 rounded-lg !bg-transparent !border-transparent !shadow-none"
                       style={{ color: skin.inkMuted }}
-                    >
-                      <RotateCw className={`w-3.5 h-3.5 ${!iframeLoaded && !iframeError ? 'animate-spin' : ''}`} />
-                    </button>
+                    />
                     <a
                       href={SITE_URL}
                       target="_blank"

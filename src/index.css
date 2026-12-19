@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 @layer base {
   :root {
@@ -64,45 +65,45 @@
   background-size: 24px 24px;
 }
 
-/* Tactile Keypad Press Mechanics (GPU-composited, immediate pointer feedback) */
+/* Tactile Keypad Press Mechanics (GPU-composited, crisp spring rebound) */
 .calc-key {
   transform: translate3d(0, 0, 0) scale(1);
-  transition: transform 170ms var(--ease-premium);
+  transition: transform 190ms cubic-bezier(0.22, 1.32, 0.36, 1);
   will-change: transform;
 }
 
 .calc-key:active,
 .calc-key[data-pressed="true"] {
-  transform: translate3d(0, 0, 0) scale(0.91);
-  transition-duration: 55ms;
+  transform: translate3d(0, 0, 0) scale(0.90);
+  transition-duration: 42ms;
   transition-timing-function: ease-out;
 }
 
 .calc-key-halo {
-  transform: translate3d(0, 0, 0) scale(0.72);
+  transform: translate3d(0, 0, 0) scale(0.7);
   opacity: 0;
   transition:
-    transform 170ms var(--ease-premium),
-    opacity 150ms ease-out;
+    transform 190ms cubic-bezier(0.22, 1.32, 0.36, 1),
+    opacity 140ms ease-out;
 }
 
 .calc-key:active .calc-key-halo,
 .calc-key[data-pressed="true"] .calc-key-halo {
-  transform: translate3d(0, 0, 0) scale(1);
+  transform: translate3d(0, 0, 0) scale(1.04);
   opacity: 1;
-  transition-duration: 50ms;
+  transition-duration: 40ms;
 }
 
 /* Interactive 3D Display Stage driven entirely via CSS custom properties */
 .tilt-stage-target {
   transform: var(--tilt-transform, perspective(900px) rotateX(0deg) rotateY(0deg) scale(1));
-  transition: transform 340ms var(--ease-snap);
+  transition: transform 380ms cubic-bezier(0.22, 1.25, 0.36, 1);
   will-change: transform;
   transform-style: preserve-3d;
 }
 
 [data-tilt-active="true"] .tilt-stage-target {
-  transition: transform 45ms linear;
+  transition: transform 24ms linear;
 }
 
 .tilt-shadow-layer {
@@ -113,42 +114,7 @@
   transform: translate3d(var(--tilt-bp-tx, 0px), var(--tilt-bp-ty, 0px), 0);
 }
 
-/* Range slider styling */
-input[type="range"].pop-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 4px;
-  border-radius: 999px;
-  outline: none;
-  cursor: pointer;
-}
-
-input[type="range"].pop-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 9999px;
-  background: var(--slider-accent, #D93829);
-  border: 2.5px solid var(--slider-thumb-ring, #FFFFFF);
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
-  cursor: pointer;
-  transition: transform 140ms var(--ease-premium);
-}
-
-input[type="range"].pop-slider::-webkit-slider-thumb:active {
-  transform: scale(1.16);
-}
-
-input[type="range"].pop-slider::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
-  border-radius: 9999px;
-  background: var(--slider-accent, #D93829);
-  border: 2.5px solid var(--slider-thumb-ring, #FFFFFF);
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
-  cursor: pointer;
-}
+/* Keyframe animations */
 
 @keyframes calcDigitPop {
   0% {
@@ -158,21 +124,6 @@ input[type="range"].pop-slider::-moz-range-thumb {
   68% {
     opacity: 1;
     transform: translate3d(0, -1px, 0) scale(1.025);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes calcAnswerImpact {
-  0% {
-    opacity: 0.58;
-    transform: translate3d(0, 3px, 0) scale(0.91);
-  }
-  55% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1.03);
   }
   100% {
     opacity: 1;
@@ -203,15 +154,34 @@ input[type="range"].pop-slider::-moz-range-thumb {
 }
 
 .anim-digit-pop {
-  animation: calcDigitPop 130ms var(--ease-snap) both;
-}
-
-.anim-answer-impact {
-  animation: calcAnswerImpact 200ms var(--ease-premium) both;
+  animation: calcDigitPop 125ms cubic-bezier(0.22, 1.28, 0.36, 1) both;
 }
 
 .anim-clear-swoosh {
   animation: calcClearSwoosh 170ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes calcEqualsRing {
+  0% {
+    opacity: 0.42;
+    transform: translate3d(0, 0, 0) scale(0.55);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(1.65);
+  }
+}
+
+.anim-equals-ring {
+  animation: calcEqualsRing 340ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* Keep color/background updates instantaneous during sweepPage View Transitions */
+html[data-sweep] *,
+html[data-sweep] *::before,
+html[data-sweep] *::after {
+  transition-property: transform, opacity, scale, width, translate !important;
 }
 
 .anim-expr-in {

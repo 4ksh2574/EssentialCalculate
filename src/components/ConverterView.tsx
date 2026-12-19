@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { ArrowLeft, ArrowUpDown, ChevronsUpDown, Copy, RefreshCw } from 'lucide-react';
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem } from '@/components/liquid-glass';
 import { CONVERTER_CATEGORIES } from '../data/units';
 import { ConverterCategory, SettingsState, SkinTheme } from '../types/calculator';
 import {
@@ -12,6 +13,7 @@ import { formatNumberString } from '../logic/calculator';
 import { DotMatrixDisplay } from './DotMatrixDisplay';
 import { BackspaceIcon } from './CalculatorView';
 import { UnitPickerSheet } from './UnitPickerSheet';
+import { SPRING_SCREEN, shouldDismissHorizontalSwipe } from '../logic/motionPhysics';
 
 interface ConverterViewProps {
   skin: SkinTheme;
@@ -175,26 +177,42 @@ export const ConverterView: React.FC<ConverterViewProps> = ({
 
   return (
     <motion.div
-      initial={{ x: '22%', opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      exit={{ x: '22%', opacity: 0 }}
-      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-      className={`relative flex flex-col h-full w-full select-none will-change-transform ${
+      initial={{ x: '100%' }}
+      animate={{ x: 0 }}
+      exit={{
+        x: '100%',
+        transition: { duration: settings.liteEffectsMode ? 0.14 : 0.24, ease: [0.32, 0.72, 0, 1] },
+      }}
+      transition={settings.liteEffectsMode ? { duration: 0.14 } : SPRING_SCREEN}
+      drag={!settings.liteEffectsMode && pickerTarget === null ? 'x' : false}
+      dragDirectionLock
+      dragConstraints={{ left: 0, right: 320 }}
+      dragSnapToOrigin
+      dragElastic={{ left: 0, right: 0.25 }}
+      onDragEnd={(_, info) => {
+        if (shouldDismissHorizontalSwipe(info.offset.x, info.velocity.x)) {
+          onBack();
+        }
+      }}
+      className={`absolute inset-0 z-30 flex flex-col h-full w-full select-none will-change-transform ${
         skin.isBlueprint ? 'bg-blueprint-grid' : ''
       }`}
       style={{ backgroundColor: skin.canvasBg, color: skin.ink }}
     >
       {/* Top Header */}
       <header className="relative flex items-center justify-center px-5 pt-[max(16px,env(safe-area-inset-top))] pb-2 shrink-0">
-        <button
-          type="button"
+        <GlassButton
+          size="md"
+          material="clear"
+          tint={0.12}
+          optics={{ mirror: 0, cursorLight: false }}
+          glassDisabled={settings.liteEffectsMode}
+          icon={<ArrowLeft className="w-5 h-5" strokeWidth={2.1} />}
           onClick={onBack}
           aria-label="Back to calculator"
-          className="absolute left-4 w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+          className="!absolute left-4 !size-11"
           style={{ color: skin.ink }}
-        >
-          <ArrowLeft className="w-5 h-5" strokeWidth={2.1} />
-        </button>
+        />
         <h1 className="font-condensed text-[21px] font-bold tracking-wider uppercase">
           CONVERT
         </h1>
@@ -203,45 +221,66 @@ export const ConverterView: React.FC<ConverterViewProps> = ({
       {/* Horizontal Category Tabs */}
       <nav
         aria-label="Conversion categories"
-        className="flex items-center gap-5 px-5 pt-1 pb-2 overflow-x-auto no-scrollbar shrink-0"
+        onPointerDownCapture={(e) => e.stopPropagation()}
+        className="flex items-center px-4 pt-1 pb-2.5 overflow-x-auto no-scrollbar shrink-0"
+        style={{
+          maskImage: 'linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 16px), transparent 100%)',
+          WebkitMaskImage:
+            'linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 16px), transparent 100%)',
+        }}
       >
-        {CONVERTER_CATEGORIES.map((c) => {
-          const active = c.id === category;
-          return (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => {
-                onPlaySound('digit');
-                setCategory(c.id);
-              }}
-              className="relative flex flex-col items-center pb-2 shrink-0 cursor-pointer whitespace-nowrap"
-            >
-              <span
-                className="font-condensed text-[15px] font-bold tracking-wider uppercase transition-colors"
-                style={{ color: active ? skin.ink : skin.inkMuted }}
-              >
-                {c.label}
-              </span>
-              <span
-                className="mt-1 w-1.5 h-1.5 rounded-full transition-transform duration-200"
-                style={{
-                  backgroundColor: skin.accent,
-                  transform: active ? 'scale(1)' : 'scale(0)',
-                }}
-              />
-            </button>
-          );
-        })}
+        <div className="inline-flex pr-4">
+          <GlassButtonGroup
+            size="xs"
+            material="clear"
+            tint={skin.isDark ? 0.42 : 0.68}
+            optics={{
+              tintColor: skin.isDark ? '#181922' : '#ffffff',
+              borderColor: skin.isDark ? '#ffffff' : '#0f172a',
+              borderAlpha: skin.isDark ? 0.14 : 0.08,
+              mirror: 0,
+              cursorLight: false,
+            }}
+            glassDisabled={settings.liteEffectsMode}
+            aria-label="Conversion categories"
+          >
+            {CONVERTER_CATEGORIES.map((c) => {
+              const active = c.id === category;
+              return (
+                <GlassButtonGroupItem
+                  key={c.id}
+                  active={active}
+                  activeStyle={{
+                    backgroundColor: skin.accent,
+                    color: skin.accentText,
+                  }}
+                  onClick={() => {
+                    onPlaySound('digit');
+                    setCategory(c.id);
+                  }}
+                  className="!px-2.5 font-condensed text-[12px] font-bold tracking-wider uppercase"
+                  style={!active ? { color: skin.inkMuted } : undefined}
+                >
+                  {c.label}
+                </GlassButtonGroupItem>
+              );
+            })}
+          </GlassButtonGroup>
+        </div>
       </nav>
 
       {/* Conversion Display Area */}
       <div className="flex-1 flex flex-col items-center justify-center px-5 gap-1.5 min-h-[240px]">
         {/* Source Unit Selector */}
-        <button
-          type="button"
+        <GlassButton
+          size="sm"
+          material="clear"
+          tint={0.22}
+          optics={{ mirror: 0, cursorLight: false }}
+          glassDisabled={settings.liteEffectsMode}
           onClick={() => setPickerTarget('from')}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full cursor-pointer transition-opacity hover:opacity-80 active:scale-95"
+          className="!h-9 !px-3.5 gap-1.5"
+          style={{ color: skin.ink }}
         >
           {fromUnit.flag && <span className="text-[16px] leading-none">{fromUnit.flag}</span>}
           <span className="font-condensed text-[15px] font-bold tracking-wide uppercase">
@@ -254,7 +293,7 @@ export const ConverterView: React.FC<ConverterViewProps> = ({
             {fromUnit.code}
           </span>
           <ChevronsUpDown className="w-3.5 h-3.5" style={{ color: skin.inkMuted }} />
-        </button>
+        </GlassButton>
 
         {/* Source Numeric Display */}
         <div className="w-full flex justify-center">
@@ -270,21 +309,27 @@ export const ConverterView: React.FC<ConverterViewProps> = ({
         </div>
 
         {/* Circular Swap Button */}
-        <button
-          type="button"
+        <GlassButton
+          size="md"
+          material="tinted"
+          glassDisabled={settings.liteEffectsMode}
+          icon={<ArrowUpDown className="w-4 h-4" strokeWidth={2.3} />}
           onClick={handleSwap}
           aria-label="Swap units"
-          className="my-1 w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-transform active:scale-90 active:rotate-180"
+          className="my-1 !size-10"
           style={{ backgroundColor: skin.accentSoft, color: skin.accent }}
-        >
-          <ArrowUpDown className="w-4 h-4" strokeWidth={2.3} />
-        </button>
+        />
 
         {/* Target Unit Selector */}
-        <button
-          type="button"
+        <GlassButton
+          size="sm"
+          material="clear"
+          tint={0.22}
+          optics={{ mirror: 0, cursorLight: false }}
+          glassDisabled={settings.liteEffectsMode}
           onClick={() => setPickerTarget('to')}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full cursor-pointer transition-opacity hover:opacity-80 active:scale-95"
+          className="!h-9 !px-3.5 gap-1.5"
+          style={{ color: skin.ink }}
         >
           {toUnit.flag && <span className="text-[16px] leading-none">{toUnit.flag}</span>}
           <span className="font-condensed text-[15px] font-bold tracking-wide uppercase">
@@ -297,7 +342,7 @@ export const ConverterView: React.FC<ConverterViewProps> = ({
             {toUnit.code}
           </span>
           <ChevronsUpDown className="w-3.5 h-3.5" style={{ color: skin.inkMuted }} />
-        </button>
+        </GlassButton>
 
         {/* Target Converted Output */}
         <div
@@ -330,17 +375,20 @@ export const ConverterView: React.FC<ConverterViewProps> = ({
           </span>
 
           {category === 'CURRENCY' && (
-            <button
-              type="button"
+            <GlassButton
+              size="xs"
+              material="clear"
+              tint={0.14}
+              optics={{ mirror: 0, cursorLight: false }}
+              glassDisabled={settings.liteEffectsMode}
+              icon={<RefreshCw className={`w-3 h-3 ${refreshingRates ? 'animate-spin' : ''}`} />}
+              iconPosition="end"
               onClick={handleRefreshRates}
-              className="flex items-center gap-1.5 text-[11px] font-medium cursor-pointer hover:opacity-80"
+              className="!h-7 !px-3 text-[11px] font-medium"
               style={{ color: skin.inkMuted }}
             >
-              <span>• {ratesLabel}</span>
-              <RefreshCw
-                className={`w-3 h-3 ${refreshingRates ? 'animate-spin' : ''}`}
-              />
-            </button>
+              • {ratesLabel}
+            </GlassButton>
           )}
         </div>
       </div>
